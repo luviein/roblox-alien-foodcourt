@@ -1,6 +1,6 @@
 # Alien Food Court project map
 
-2027-01-02 · counter-arrival-1. Rojo build and 238 Studio assertions passed. Concurrent clients, mobile and live saves remain unverified.
+2027-01-02 · counter-arrival-1. Rojo build and 245 Studio assertions passed. Concurrent clients, mobile and live saves remain unverified.
 
 ## Runtime layout
 
@@ -33,7 +33,7 @@ Client/Main.client attaches a local ProximityPrompt to the owned AFC_Counter tag
 ### Join and presentation
 
 1. Server/Main.server requires Shared/Config, Server/CustomerRigs, DataService and ShiftService. Requiring Shared/Remotes creates the RemoteEvents on the server and waits for them on the client. Main runs Tests/RunAll when DEBUG_LOGGING is enabled, starts DataService, starts the asynchronous rig build and starts ShiftService. The test result is printed, not enforced as a startup gate.
-2. DataService handles existing and joining players. GetAsync reads `p_<UserId>`, fills missing defaults and handles retired upgrade refunds. New profiles start on day 1 with burger and three menu slots. Failed access/load uses temporary defaults with saving disabled. Look for PROGRESS NOT SAVING. ShiftService independently creates a solo Kitchen and can send an initial snapshot (a copy of current game state) before profile data arrives.
+2. DataService handles existing and joining players. GetAsync reads `p_<UserId>`, fills missing defaults and handles retired upgrade refunds. Counter Space has one level for a four-customer late-shift cap. Legacy level 2 profiles keep level 1 and receive 5,000 credits once on load. New profiles start on day 1 with burger and three menu slots. Failed access/load uses temporary defaults with saving disabled. Look for PROGRESS NOT SAVING. ShiftService independently creates a solo Kitchen and can send an initial snapshot (a copy of current game state) before profile data arrives.
 3. DataService.onLoaded triggers protected offline settlement and a fresh push even if settlement errors. ShiftService checks UTC daily rollover when preparing profile state. Shared/OfflineDefs uses Config and ShopDefs, recent earnings and elapsed time since lastSeen. Eligible earnings accumulate in pendingOffline until claimed. The configured cap is eight hours.
 4. Client/Main.client wires Scene, FoodStack, Audio, Customers, UI, SettingsUI, ShopUI and DraftUI. UI constructs PlayerGui.AlienFoodCourt, including service controls, daily and offline panels. The client subscribes before requesting sync. Loading waits for rig availability, polls Ready with a timeout and attempts mesh/texture preload. This is independent of profile readiness.
 5. Server/CustomerRigs uses CatalogSource and Shared/AvatarPool for avatar assets. MarketplaceService checks asset metadata. Client/Customers clones replicated rigs or falls back to procedural visuals. Alien, Face and NpcAnimator support appearance and motion. Scene controls the local set and camera. FoodStack renders the plate. Audio uses Shared/SoundDefs. No mapped Workspace, StarterGui or ServerStorage assets. Studio-only additions, published settings and asset permissions remain unknown.
@@ -71,7 +71,6 @@ Server/DataService.update marks changes dirty. A 60-second presence loop refresh
 - **Release controls.** Shared/Config enables DEBUG_COMMANDS and DEBUG_LOGGING. ShiftService checks the former without a Studio restriction for the four mutating commands. Client/Main.client also binds Backspace separately. A deployed copy could grant real progress through testing tools.
 - **Persistence and responsiveness.** DataService.save returns the local record without merging the previous value despite its comment. No session lock found. Overlapping sessions risk stale writes. ShiftService waits for saves inside its shared tick, so delays can affect other players. Even rejected purchases with valid string fields reach save.
 - **Input.** Main.client routes keyboard, mouse and touch holds to searStart and searEnd. UI highlights the hold key after prep and labels fryer actions by cookState. Device playthrough still needed.
-- **Shop.** ShopDefs sells Counter Space twice, from three to five slots. Both Config.MAX_ORDER_SLOTS and the MAX_ACTIVE_ORDERS curve stop at four. The second level costs 5,000 for no extra capacity. Account for existing owners before changing it.
 - **Validation.** Kitchen.clearChore checks timing and task identity. Actual pointer movement and individual bag throws are still client-reported.
 - **Future work.** Rebirth has a counter and hype input. No reset action found. PLAN-flyers.md describes future flyers. README mentions check-ins, achievements, pets and co-op. No corresponding playable paths found. No explicit TODO/FIXME markers found in src. Guard against drift between duplicated client prompts and server state checks. The older README touch claim and some module comments need the qualifications above.
 

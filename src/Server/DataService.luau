@@ -168,12 +168,18 @@ end
 -- and clearing the owned levels is what stops it paying out twice.
 --
 -- Declared above loadProfile because that is what calls it.
-local function refundRetired(data)
+function DataService.refundRetired(data)
 	if typeof(data) ~= "table" or typeof(data.upgrades) ~= "table" then
 		return 0
 	end
 
 	local refunded = 0
+	-- The old second Counter Space level sold a fifth slot beyond the queue cap.
+	-- Keep the useful first level and persist the correction alongside the credit.
+	if data.upgrades.slots == 2 then
+		data.upgrades.slots = 1
+		refunded += 5000
+	end
 	for upgradeId in ShopDefs.RetiredUpgrades do
 		local owned = data.upgrades[upgradeId]
 		if typeof(owned) == "number" and owned > 0 then
@@ -264,7 +270,7 @@ local function loadProfile(player: Player): Profile
 
 	-- Marked dirty when it pays out, so the refund is written back even if the
 	-- player quits before anything else changes.
-	local refunded = refundRetired(data)
+	local refunded = DataService.refundRetired(data)
 	if refunded > 0 then
 		print(("[DataService] refunded %d c to %s for retired upgrades")
 			:format(refunded, player.Name))

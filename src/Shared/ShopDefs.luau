@@ -80,10 +80,10 @@ ShopDefs.Upgrades = {
 	slots = {
 		id = "slots",
 		name = "Counter Space",
-		blurb = "One more customer can queue at a time.",
+		blurb = "Raise the late-shift queue limit from 3 customers to 4.",
 		-- Deliberately harder AND more lucrative: more tickets on screen is
 		-- more to juggle, not less.
-		levels = { 1200, 5000 },
+		levels = { 1200 },
 		baseValue = 3,
 		perLevel = 1,
 	},
@@ -206,7 +206,7 @@ function ShopDefs.valueOf(upgradeId: string, level: number): number
 	if not upgrade then
 		return 0
 	end
-	return upgrade.baseValue + upgrade.perLevel * level
+	return upgrade.baseValue + upgrade.perLevel * math.min(level, #upgrade.levels)
 end
 
 return ShopDefs

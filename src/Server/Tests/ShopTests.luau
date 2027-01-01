@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DishDefs = require(Shared.DishDefs)
 local ShopDefs = require(Shared.ShopDefs)
 
+local DataService = require(script.Parent.Parent.DataService)
+local Config = require(Shared.Config)
 local Runner = require(script.Parent.Runner)
 
 return function()
@@ -21,9 +23,15 @@ return function()
 
 	t:equal("no levels means base value",
 		ShopDefs.valueOf("slots", 0), ShopDefs.Upgrades.slots.baseValue)
-	t:equal("levels add perLevel each",
-		ShopDefs.valueOf("slots", 2),
-		ShopDefs.Upgrades.slots.baseValue + 2 * ShopDefs.Upgrades.slots.perLevel)
+	t:equal("first level reaches the queue cap", ShopDefs.valueOf("slots", 1), Config.MAX_ORDER_SLOTS)
+	t:equal("no fifth slot for sale", ShopDefs.upgradeCost("slots", 1), nil)
+	t:equal("legacy slot value capped", ShopDefs.valueOf("slots", 2), Config.MAX_ORDER_SLOTS)
+	local legacy = { cash = 75, upgrades = { slots = 2, tips = 1 } }
+	t:equal("refund unusable slot", DataService.refundRetired(legacy), 5000)
+	t:equal("keep first level", legacy.upgrades.slots, 1)
+	t:equal("other upgrades unchanged", legacy.upgrades.tips, 1)
+	t:equal("no repeat refund", DataService.refundRetired(legacy), 0)
+	t:equal("cash credited once", legacy.cash, 5075)
 	t:equal("an unknown upgrade is worth nothing", ShopDefs.valueOf("nonsense", 3), 0)
 
 	t:equal("the first level costs levels[1]",
