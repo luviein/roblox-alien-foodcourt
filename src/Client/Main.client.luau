@@ -106,7 +106,12 @@ player:GetAttributeChangedSignal("PlotIndex"):Connect(refreshPrompt)
 CollectionService:GetInstanceAddedSignal("AFC_Counter"):Connect(refreshPrompt)
 CollectionService:GetInstanceRemovedSignal("AFC_Counter"):Connect(refreshPrompt)
 
-local function onKey(key: string)
+local heldInput: InputObject? = nil
+local heldOrder: number? = nil
+local consumed: { [InputObject]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function onKey(key: string, input: InputObject?)
+	if input and consumed[input] then return end
 	if not snapshot or snapshot.state ~= "Service" then
 		return
 	end
@@ -239,7 +244,7 @@ refs = UI.build(playerGui, {
 })
 
 refs.screen.Enabled = false
-SettingsUI.build(playerGui)
+local settingsPanel = SettingsUI.build(playerGui)
 
 shop = ShopUI.build(playerGui, function(kind, id)
 	sendAction({ action = "buy", kind = kind, id = id })
@@ -301,7 +306,50 @@ local function searKeyFor(snap): string?
 	return nil
 end
 
+local function beginSear(key: string, input: InputObject): boolean
+	if not atCounter or not ready or not snapshot or snapshot.state ~= "Service"
+		or searKeyFor(snapshot) ~= key then
+		return false
+	end
+	-- Activated can arrive after the release and even after a snapshot change.
+	consumed[input] = true
+	if not heldInput and not settingsPanel.isOpen() and not UserInputService:GetFocusedTextBox() then
+		heldInput = input
+		heldOrder = snapshot.activeOrderId
+		sendAction({ action = "searStart" })
+	end
+	return true
+end
+
+local function releaseSear()
+	if not heldInput then return end
+	heldInput = nil
+	heldOrder = nil
+	sendAction({ action = "searEnd" })
+end
+
+for key, entry in refs.keyGrid.buttons do
+	entry.button.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch
+			or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			beginSear(key, input)
+		end
+	end)
+end
+
+-- A finger may leave the button before lifting. Only its own release counts.
+UserInputService.InputEnded:Connect(function(input)
+	if input == heldInput then releaseSear() end
+end)
+UserInputService.WindowFocusReleased:Connect(releaseSear)
+
 local function handleInput(_actionName: string, inputState: Enum.UserInputState, input: InputObject)
+	if heldInput and heldInput.UserInputType == Enum.UserInputType.Keyboard
+		and (inputState == Enum.UserInputState.Cancel
+			or (inputState == Enum.UserInputState.End and input.KeyCode == heldInput.KeyCode)) then
+		releaseSear()
+		return Enum.ContextActionResult.Sink
+	end
 	if not atCounter then
 		return Enum.ContextActionResult.Pass
 	end
@@ -315,15 +363,11 @@ local function handleInput(_actionName: string, inputState: Enum.UserInputState,
 	local keyCode = input.KeyCode
 	local inService = snapshot ~= nil and snapshot.state == "Service"
 
-	-- Searing is the one action that cares about the key coming back UP: the
-	-- meter runs while it is held and the grade is decided by where it is when
-	-- you let go.
-	if inService and INGREDIENT_KEYS[keyCode] and searKeyFor(snapshot) == INGREDIENT_KEYS[keyCode] then
-		if inputState == Enum.UserInputState.Begin then
-			sendAction({ action = "searStart" })
-		elseif inputState == Enum.UserInputState.End then
-			sendAction({ action = "searEnd" })
-		end
+	if inService and settingsPanel.isOpen() then
+		return Enum.ContextActionResult.Sink
+	end
+	if inputState == Enum.UserInputState.Begin and INGREDIENT_KEYS[keyCode]
+		and beginSear(INGREDIENT_KEYS[keyCode], input) then
 		return Enum.ContextActionResult.Sink
 	end
 
@@ -553,6 +597,11 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 	end
 
 	snapshot = newSnapshot
+	if heldInput and (not snapshot.atCounter or snapshot.state ~= "Service"
+		or snapshot.activeOrderId ~= heldOrder or not searKeyFor(snapshot)) then
+		heldInput = nil
+		heldOrder = nil
+	end
 	if atCounter ~= newSnapshot.atCounter then
 		atCounter = newSnapshot.atCounter
 		refs.screen.Enabled = atCounter

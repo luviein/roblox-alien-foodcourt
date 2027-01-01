@@ -306,7 +306,7 @@ local function buildSearMeter(parent: Instance)
 	return { track = track, band = band, fill = fill, label = label }
 end
 
-local function buildKeyGrid(parent: Instance, onKey: (string) -> ())
+local function buildKeyGrid(parent: Instance, onKey: (string, InputObject) -> ())
 	local grid = make("Frame", {
 		Name = "KeyGrid",
 		BackgroundTransparency = 1,
@@ -387,8 +387,8 @@ local function buildKeyGrid(parent: Instance, onKey: (string) -> ())
 			}, button)
 			make("UITextSizeConstraint", { MaxTextSize = 12 }, name)
 
-			button.Activated:Connect(function()
-				onKey(key)
+			button.Activated:Connect(function(input)
+				onKey(key, input)
 			end)
 
 			buttons[key] = {
@@ -1952,6 +1952,7 @@ function UI.render(refs, snapshot)
 
 	-- SPACE is the commit key for every dish, but it commits different things:
 	-- lower the basket, hand over the plate, collect what is ready.
+	local cookState = activeOrder and activeOrder.cookState
 	if activeOrder and activeOrder.searState and activeOrder.searState ~= "done" then
 		refs.actionBar.serve.Text = "SERVE  [space]"
 	elseif cookState == "raw" then
@@ -1967,8 +1968,6 @@ function UI.render(refs, snapshot)
 	-- Fried orders have no plate. The readout carries the cook prompt instead,
 	-- and while it is counting down renderTimers owns the text -- writing it
 	-- from both places is what made it flicker.
-	local cookState = activeOrder and activeOrder.cookState
-
 	-- Sear meter: shown once the prep steps are done, so the band is on screen
 	-- before the first hold rather than discovered by ruining a steak.
 	local searDish = if activeOrder then DishDefs.get(activeOrder.dishId) else nil
@@ -2039,6 +2038,15 @@ function UI.render(refs, snapshot)
 
 	for key, entry in refs.keyGrid.buttons do
 		local ingredientId = keyToIngredient[key]
+		if showSear and key == sear.key then
+			entry.name.Text = sear.label
+			entry.swatch.BackgroundTransparency = 1
+			entry.letter.TextColor3 = COLOR.text
+			entry.button.BackgroundTransparency = 0.05
+			entry.stroke.Color = COLOR.accent
+			entry.stroke.Thickness = 3
+			continue
+		end
 
 		if not ingredientId then
 			-- Not part of this dish at all.
