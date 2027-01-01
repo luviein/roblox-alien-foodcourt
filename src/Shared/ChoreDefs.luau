@@ -12,7 +12,7 @@
 --
 --   fling  a decisive drag toward the airlock, past a threshold. Throwing
 --          something out. `work` counts HOW MANY -- five bags is five throws.
---   scrub  keep the pointer moving. `work` is SECONDS of actual scrubbing,
+--   scrub  keep the pointer moving. `work` counts scrub units,
 --          not elapsed time, so resting the hand pauses it.
 --
 -- Counting throws and timing scrubs rather than forcing both into one unit is
@@ -52,7 +52,7 @@ ChoreDefs.List = {
 		blurb = "The pile is listing.",
 		duration = 7,
 		gesture = ChoreDefs.Gesture.SCRUB,
-		-- Three seconds of actual scrubbing. Bad, but not the worst job here.
+		-- One unit per plate.
 		work = 3,
 		verb = "Scrub each plate until it sparkles",
 		every = 3,
@@ -64,7 +64,7 @@ ChoreDefs.List = {
 		blurb = "Do not ask what happened.",
 		duration = 9,
 		gesture = ChoreDefs.Gesture.SCRUB,
-		-- Four seconds. The worst job on the station, priced accordingly.
+		-- Two extra stains share the total scrub time.
 		work = 4,
 		verb = "Scrub the green stains around the bowl",
 		every = 6,
@@ -86,7 +86,7 @@ end
 -- wondering what they missed.
 --
 -- Flings round to whole bags because half a bag is not a thing you can throw.
--- Scrub seconds do not, because two and a half seconds of scrubbing is.
+-- Scrub units support fractional reductions.
 function ChoreDefs.workFor(def, reduction: number?): number
 	if not def then
 		return 1

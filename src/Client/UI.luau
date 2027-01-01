@@ -8,6 +8,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local ChoreBubbles = require(script.Parent.ChoreBubbles)
 local ChoreView = require(script.Parent.ChoreView)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -1327,6 +1328,7 @@ function UI.build(playerGui: Instance, callbacks): any
 		keyGrid = buildKeyGrid(prep, callbacks.onKey),
 		actionBar = buildActionBar(prep, callbacks.onServe, callbacks.onScrap),
 		overlay = overlay,
+		bubbles = ChoreBubbles.build(root, callbacks.onAcceptChore),
 		chore = ChoreView.build(root, callbacks.onChore),
 		flash = buildFlash(root),
 	}
@@ -1341,7 +1343,7 @@ local IDLE_BODY = table.concat({
 	"SPACE . serve                  X . scrap the plate",
 	"",
 	"Build each order top to bottom, in the order listed on their ticket.",
-	"Chores interrupt: drag to throw, or scrub back and forth to clean.",
+	"Tap chore bubbles before time runs out to keep your combo.",
 }, "\n")
 
 -- Today's challenge, drawn from DailyDefs rather than from a remote: the
@@ -1760,6 +1762,7 @@ function UI.renderTimers(refs, snapshot)
 	local clock = workspace:GetServerTimeNow()
 	local remaining = math.max(0, snapshot.shiftEndsAt - clock)
 
+	refs.bubbles(if snapshot.state == "Service" and not snapshot.chore then snapshot.pendingChores else nil, clock)
 	-- The chore bar drains per frame. Five seconds is short enough that a
 	-- ten-times-a-second bar would visibly stutter through it.
 	if snapshot.chore then

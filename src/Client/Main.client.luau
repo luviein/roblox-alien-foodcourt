@@ -231,6 +231,9 @@ refs = UI.build(playerGui, {
 	onScrap = onScrap,
 	onSelect = onSelect,
 	onStart = onStart,
+	onAcceptChore = function(id: string, deadline: number)
+		sendAction({ action = "acceptChore", id = id, deadline = deadline })
+	end,
 	onChore = function(startedAt: number)
 		sendAction({ action = "chore", startedAt = startedAt })
 	end,

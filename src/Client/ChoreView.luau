@@ -3,6 +3,7 @@
 local Input = game:GetService("UserInputService")
 local Airlock = require(script.Parent.Airlock)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
 local ChoreDefs = require(Shared.ChoreDefs)
 
 local ChoreView = {}
@@ -296,7 +297,7 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 			end
 		end
 		if not nearest then return end
-		local amount = math.min(nearest.left, seconds * #patches / need)
+		local amount = math.min(nearest.left, seconds * #patches / (need * Config.SCRUB_SECONDS_PER_UNIT))
 		nearest.left -= amount
 		did += amount * need / #patches
 		nearest.stain.Visible = nearest.left > 0

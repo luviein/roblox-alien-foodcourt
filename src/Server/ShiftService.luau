@@ -805,6 +805,9 @@ local function onStationAction(player: Player, payload: any)
 
 		DataService.save(player)
 
+	elseif action == "acceptChore" then
+		kitchen:acceptChore(payload.id, payload.deadline)
+
 	elseif action == "chore" then
 		kitchen:clearChore(payload.startedAt)
 

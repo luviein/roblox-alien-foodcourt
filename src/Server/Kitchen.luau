@@ -80,6 +80,7 @@ function Kitchen.new(participants: { Player })
 	self.nextSpawnAt = 0
 	self.fumbleUntil = 0
 	self.chore = nil
+	self.pendingChores = {}
 	self.cleanup = {}
 	self.phase = ""
 	self.hype = 1
@@ -137,6 +138,7 @@ function Kitchen:startShift(loadout)
 	self.nextSpawnAt = t + 1.0   -- brief beat before the first ticket
 	-- Nothing interrupts in the opening moments; let them get going first.
 	self.chore = nil
+	self.pendingChores = {}
 	local upgrades = loadout.upgrades or {}
 	for _, id in ChoreDefs.Order do
 		local def = ChoreDefs.get(id)
@@ -199,6 +201,7 @@ function Kitchen:debugFinishShift()
 	self.activeOrderId = nil
 	self.build = {}
 	self.chore = nil
+	self.pendingChores = {}
 	self.state = "Results"
 
 	self:emit({ type = "shiftEnded", score = self.score, stats = self.stats })
@@ -224,6 +227,7 @@ function Kitchen:endShiftNow()
 	-- not quietly stain the stats it exists to let you look at.
 	self.orders = {}
 	self.chore = nil
+	self.pendingChores = {}
 end
 
 function Kitchen:progress(): number
@@ -614,18 +618,38 @@ end
 
 -- ---------------------------------------------------------------- chores ---
 
--- Food cleanup has priority. A toilet visit due on the same sale stays
--- pending until the first task clears or times out.
+-- One bubble per type. Additional batches wait behind the visible one.
 function Kitchen:startDueChore()
 	if self.chore then return end
 	for _, id in ChoreDefs.Order do
 		local job = self.cleanup[id]
-		if job.count >= job.every then
+		if job.count >= job.every and not self.pendingChores[id] then
 			job.count -= job.every
-			self:spawnChore(id, job.work)
-			return
+			self.pendingChores[id] = now() + Config.CHORE_RESPONSE_SECONDS
 		end
 	end
+end
+
+function Kitchen:acceptChore(id: any, deadline: any)
+	if self.state ~= "Service" or self.chore or type(id) ~= "string" then return end
+	local expires = self.pendingChores[id]
+	if not expires or deadline ~= expires or now() >= expires then return end
+	self.pendingChores[id] = nil
+	self:spawnChore(id, self.cleanup[id].work)
+end
+
+function Kitchen:resumeChores(elapsed: number)
+	for id, deadline in self.pendingChores do
+		self.pendingChores[id] = deadline + elapsed
+	end
+	self.chore = nil
+	self:startDueChore()
+end
+
+function Kitchen:failChore(id: string)
+	local before = self.combo
+	self.combo = 0
+	self:emit({ type = "choreFailed", choreId = id, comboBefore = before, combo = 0 })
 end
 
 function Kitchen:spawnChore(id: string, work: number)
@@ -655,14 +679,13 @@ function Kitchen:clearChore(startedAt: any)
 	local t = now()
 	if t >= chore.expiresAt then return end
 	local def = ChoreDefs.get(chore.id)
-	if def.gesture == ChoreDefs.Gesture.SCRUB and t - chore.startedAt < chore.work then return end
+	if def.gesture == ChoreDefs.Gesture.SCRUB and t - chore.startedAt < chore.work * Config.SCRUB_SECONDS_PER_UNIT then return end
 
 	local choreId = chore.id
-	self.chore = nil
 	self.stats.chores += 1
 
 	self:emit({ type = "choreCleared", choreId = choreId })
-	self:startDueChore()
+	self:resumeChores(t - chore.startedAt)
 end
 
 -- ----------------------------------------------------------------- tick ----
@@ -674,25 +697,21 @@ function Kitchen:tick()
 
 	local t = now()
 
-	-- Chores. One at a time: two competing five second timers is not pressure,
-	-- it is a mess.
 	if self.chore then
 		if t >= self.chore.expiresAt then
-			local choreId = self.chore.id
-			self.chore = nil
-
-			-- Halved, not reset. A missed five second window should hurt without
-			-- erasing a minute of clean work.
-			local before = self.combo
-			self.combo = math.floor(self.combo * Config.CHORE_COMBO_PENALTY)
-			self:emit({
-				type = "choreFailed",
-				choreId = choreId,
-				comboBefore = before,
-				combo = self.combo,
-			})
-			self:startDueChore()
+			self:failChore(self.chore.id)
+			self:resumeChores(self.chore.expiresAt - self.chore.startedAt)
 		end
+	else
+		local missed = false
+		for id, deadline in self.pendingChores do
+			if t >= deadline then
+				self.pendingChores[id] = nil
+				self:failChore(id)
+				missed = true
+			end
+		end
+		if missed then self:startDueChore() end
 	end
 
 	-- Anything left on the grill burns. Unlike the fryer this cannot be left
@@ -775,7 +794,7 @@ function Kitchen:tick()
 	-- served, exactly like any other customer.
 	--
 	-- The final sale can trigger cleanup, including a second task.
-	if t >= self.shiftEndsAt and #self.orders == 0 and not self.chore then
+	if t >= self.shiftEndsAt and #self.orders == 0 and not self.chore and not next(self.pendingChores) then
 		self.state = "Results"
 		self.orders = {}
 		self.activeOrderId = nil
@@ -821,6 +840,7 @@ function Kitchen:snapshot()
 		build = self.build,
 		fumbleUntil = self.fumbleUntil,
 		chore = self.chore,
+		pendingChores = self.pendingChores,
 		phase = self.phase,
 		hype = self.hype,
 		orders = orders,

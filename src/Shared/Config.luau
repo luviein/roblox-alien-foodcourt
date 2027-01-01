@@ -7,7 +7,7 @@ local Config = {}
 -- Bumped by hand whenever something changes that you need to SEE change.
 -- Shown in the corner of the loading screen, so one glance confirms Studio is
 -- actually running the current files rather than a stale synced copy.
-Config.BUILD = "live-counter-1"
+Config.BUILD = "chore-bubbles-1"
 
 -- ---------------------------------------------------------------- shift ----
 -- One shift is one day: morning, afternoon and night, thirty seconds each.
@@ -52,10 +52,8 @@ Config.SPAWN_INTERVAL = {
 -- These are also the colour stops on the patience bar, deliberately: the bar
 -- is the grade meter, so serving while it is green is a Perfect.
 
--- What failing one costs. Halving is deliberate: a full reset for missing a
--- five second window would make chores the whole game, and a flat -1 would
--- make them free once a streak is long.
-Config.CHORE_COMBO_PENALTY = 0.5
+Config.CHORE_RESPONSE_SECONDS = 10
+Config.SCRUB_SECONDS_PER_UNIT = 0.5
 
 Config.GRADE_PATIENCE = {
 	perfect = 0.55,

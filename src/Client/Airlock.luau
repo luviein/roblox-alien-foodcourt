@@ -306,4 +306,10 @@ function Airlock.build(board: GuiButton, total: number)
 	}
 end
 
+function Airlock.bagIcon(parent: Frame)
+	local bag = drawBag(parent)
+	bag.Position = UDim2.fromScale(0.5, 0.5)
+	bag.Size = UDim2.fromScale(1, 1)
+end
+
 return Airlock

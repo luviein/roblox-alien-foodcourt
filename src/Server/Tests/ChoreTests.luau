@@ -23,7 +23,7 @@ return function()
 
 	t:equal("the airlock is five bags", trash.work, 5)
 	t:equal("and is thrown", trash.gesture, ChoreDefs.Gesture.FLING)
-	t:equal("the toilet is four seconds", toilet.work, 4)
+	t:equal("the toilet has four work units", toilet.work, 4)
 	t:equal("and is scrubbed", toilet.gesture, ChoreDefs.Gesture.SCRUB)
 
 	local everyOneDefined = true
@@ -83,6 +83,9 @@ return function()
 	local function serve(k, station: string, grade: string?)
 		k:award({ id = 1, station = station, baseValue = 10 }, grade or "Good")
 	end
+	local function open(k, id)
+		k:acceptChore(id, k.pendingChores[id])
+	end
 	local function clear(k)
 		k.chore.startedAt -= k.chore.work
 		k:clearChore(k.chore.startedAt)
@@ -96,24 +99,36 @@ return function()
 	serve(mixed, "Fryer", "Fail")
 	t:equal("two plates and one wrapper cause no chore", mixed.chore, nil)
 	serve(mixed, "Prep")
+	t:equal("bubble allows cooking", mixed.chore, nil)
+	mixed:acceptChore("dishes", 0)
+	t:equal("stale bubble rejected", mixed.chore, nil)
+	open(mixed, "dishes")
 	t:equal("third plated sale", mixed.chore.id, "dishes")
 	t:equal("three dirty plates", mixed.chore.work, 3)
 	clear(mixed)
 	serve(mixed, "Fryer")
+	open(mixed, "trash")
 	t:equal("second fried sale across washes", mixed.chore.id, "trash")
 	clear(mixed)
 	serve(mixed, "Fryer")
+	open(mixed, "toilet")
 	t:equal("six customers of any kind", mixed.chore.id, "toilet")
 
 	local plated = shift(nil)
 	for _ = 1, 3 do serve(plated, "Prep") end
+	open(plated, "dishes")
 	clear(plated)
 	for _ = 1, 3 do serve(plated, "Grill") end
-	t:equal("sixth plate prioritizes washing", plated.chore.id, "dishes")
+	t:check("two simultaneous bubbles", plated.pendingChores.dishes and plated.pendingChores.toilet ~= nil)
 	plated.shiftEndsAt = workspace:GetServerTimeNow() - 1
-	plated.chore.expiresAt = plated.shiftEndsAt
+	plated.pendingChores.dishes = plated.shiftEndsAt
+	open(plated, "dishes")
+	t:equal("late click blocked", plated.chore, nil)
 	plated:tick()
-	t:equal("timeout starts queued toilet", plated.chore.id, "toilet")
+	t:equal("miss resets combo", plated.combo, 0)
+	t:equal("expired bubble removed", plated.pendingChores.dishes, nil)
+	open(plated, "toilet")
+	t:equal("other bubble still available", plated.chore.id, "toilet")
 	t:equal("last customer still requires cleanup", plated.state, "Service")
 	clear(plated)
 	plated:tick()
@@ -126,14 +141,20 @@ return function()
 	for _ = 1, 3 do serve(upgraded, "Prep") end
 	t:equal("extra crockery delays washing", upgraded.chore, nil)
 	serve(upgraded, "Prep")
+	open(upgraded, "dishes")
 	t:equal("dishwasher leaves one plate", upgraded.chore.work, 1)
 	clear(upgraded)
 	for _ = 1, 2 do serve(upgraded, "Fryer") end
+	open(upgraded, "trash")
 	t:equal("compactor leaves four bags", upgraded.chore.work, 4)
 	clear(upgraded)
 	t:equal("toilet capacity independent", upgraded.chore, nil)
 	for _ = 1, 2 do serve(upgraded, "Fryer") end
+	open(upgraded, "trash")
+	local due = upgraded.pendingChores.toilet
 	clear(upgraded)
+	t:check("remaining timer pauses", upgraded.pendingChores.toilet > due)
+	open(upgraded, "toilet")
 	t:equal("queued after successful trash run", upgraded.chore.id, "toilet")
 	local other = shift({ trashCapacity = 2, toiletEase = 2 })
 	t:equal("larger bin", other.cleanup.trash.every, 4)
@@ -146,7 +167,7 @@ return function()
 	kitchen.chore = chore
 	kitchen:clearChore(now)
 	t:equal("reject instant scrub", kitchen.stats.chores, 0)
-	chore.startedAt = now - 4
+	chore.startedAt = now - 1.6
 	kitchen:clearChore(now - 20)
 	t:equal("reject previous chore", kitchen.stats.chores, 0)
 	chore.expiresAt = now - 1
