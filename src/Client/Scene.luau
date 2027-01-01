@@ -28,7 +28,7 @@ function Scene.place(scene, counter: CFrame)
 	scene.exitCFrame = floor * CFrame.new(-18, 0, -6.5)
 	scene.angryExit = floor * CFrame.new(18, 0, -9)
 	scene.waitCFrame = floor * CFrame.new(10.1, 0, -6.5)
-	scene.camera = counter * CFrame.lookAt(Vector3.new(0, 5.9, -7.25), Vector3.new(0, 1.95, 3.35))
+	scene.camera = counter * CFrame.lookAt(Vector3.new(0, 5.55, -7), Vector3.new(0, 1.53, 3.35))
 end
 
 -- Hide just the local chef, including accessories added after respawn.
@@ -86,7 +86,7 @@ function Scene.lockCamera(scene)
 	respawn = player.CharacterAdded:Connect(hideCharacter)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = 67
+	camera.FieldOfView = 62
 
 	local locked = scene.camera
 	camera.CFrame = locked
