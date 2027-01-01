@@ -187,6 +187,7 @@ function CustomerRigs.build()
 		-- Always flip Ready, even with zero rigs -- the client must not sit on
 		-- a loading screen forever because the pool failed.
 		folder:SetAttribute("Ready", true)
+		folder:SetAttribute("Complete", true)
 
 		if built == 0 then
 			warn("[AlienFoodCourt] no customer rigs built -- client will fall back to procedural aliens")

@@ -122,6 +122,12 @@ local function moveDiner(a, marker: Attachment, now: number, dt: number)
 	if a.ambient then
 		seat = marker.WorldCFrame
 		elapsed = (now + a.ambient) % 19
+		-- Swap appearances at the aisle between visits, never while seated.
+		local visit = math.floor((now + a.ambient) / 19)
+		if a.visit ~= visit then
+			if a.body then a.body.model:Destroy() end
+			a.body, a.meal, a.visit = nil, nil, visit
+		end
 	elseif served and seat then
 		elapsed = now - served - 0.75
 		if a.mine and not a.body and elapsed < 0.35 then return end
@@ -129,7 +135,13 @@ local function moveDiner(a, marker: Attachment, now: number, dt: number)
 		return
 	end
 	if not a.body then
-		a.body = makeBody(a.ambient, a.order or 1, a.born or 0)
+		if a.retryAt and now < a.retryAt then return end
+		local seed = if a.ambient then a.ambient + a.visit * 3 else nil
+		a.body = makeBody(seed, a.order or 1, a.born or 0)
+		if not a.body then
+			a.retryAt = now + 0.5
+			return
+		end
 	end
 	local body = a.body
 	if not seat or elapsed < 0 then

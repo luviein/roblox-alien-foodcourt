@@ -591,7 +591,11 @@ function Customers.init(sceneRefs, onSelectOrder)
 	selectOrder = onSelectOrder
 	active = {}
 	Dining.init(function(ambient: number?, orderId: number, born: number)
-		if ambient then return buildAlienCustomer(scene.folder, ambient) end
+		if ambient then
+			local pool = ReplicatedStorage:FindFirstChild("CustomerRigs")
+			if not pool or not pool:GetAttribute("Complete") then return nil end
+			return buildRigCustomer(scene.folder, ambient)
+		end
 		return guestBody(orderId, born)
 	end)
 end

@@ -10,8 +10,7 @@
 -- expression, so impatience creeps across the face as the timer drains
 -- instead of snapping between two pictures.
 --
--- The plate is a BillboardGui, so it always squares up to the camera. That is
--- correct here because the camera is fixed and customers face it.
+-- The expression turns with the head and respects hair and world occlusion.
 
 local Face = {}
 
@@ -47,19 +46,15 @@ local function bar(name: string, x: number, y: number, width: number, parent: In
 end
 
 function Face.attach(head: BasePart)
-	local gui = make("BillboardGui", {
+	local gui = make("SurfaceGui", {
 		Name = "DrawnFace",
 		Adornee = head,
-		-- Drawn over the head rather than depth-tested against it. Depth
-		-- testing means the plate has to be nudged in front of the head mesh
-		-- by exactly the right amount or it vanishes inside it, and how far
-		-- "in front" is depends on the head's shape. Not worth the fragility
-		-- for something that must never fail to show.
-		AlwaysOnTop = true,
+		Face = Enum.NormalId.Front,
+		AlwaysOnTop = false,
 		LightInfluence = 0,
-		Size = UDim2.fromScale(1.5, 1.5),
-		StudsOffset = Vector3.new(0, 0.08, 0),
-		MaxDistance = 300,
+		SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
+		CanvasSize = Vector2.new(256, 256),
+		MaxDistance = 150,
 	}, head)
 
 	local container = make("Frame", {
