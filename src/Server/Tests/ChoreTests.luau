@@ -168,6 +168,9 @@ return function()
 	kitchen:clearChore(now)
 	t:equal("reject instant scrub", kitchen.stats.chores, 0)
 	chore.startedAt = now - 1.6
+	kitchen:clearChore(chore.startedAt)
+	t:equal("three dishes require two seconds", kitchen.stats.chores, 0)
+	chore.startedAt = now - 2.1
 	kitchen:clearChore(now - 20)
 	t:equal("reject previous chore", kitchen.stats.chores, 0)
 	chore.expiresAt = now - 1

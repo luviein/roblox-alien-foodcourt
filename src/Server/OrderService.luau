@@ -19,6 +19,7 @@ export type Order = {
 	required: { string },  -- ingredient ids, in the order they must be added
 	keys: { string },      -- parallel array of keyboard keys
 	createdAt: number,
+	arrived: boolean?,
 	expiresAt: number,
 	baseValue: number,
 	timing: { perfect: number, good: number, sloppy: number },

@@ -122,7 +122,10 @@ local function onKey(key: string, input: InputObject?)
 end
 
 local function onSelect(slot: number)
-	sendAction({ action = "select", slot = slot })
+	local order = snapshot and snapshot.orders[slot]
+	if order and Customers.canSelect(order.id) then
+		sendAction({ action = "selectOrder", orderId = order.id })
+	end
 end
 
 -- Clicking a customer's ticket picks up that order, which is how you reach one

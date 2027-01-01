@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local Settings = require(script.Parent.Settings)
 
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Scene = {}
 
 function Scene.build()
@@ -21,9 +22,9 @@ function Scene.place(scene, counter: CFrame)
 	scene.frame = floor
 	scene.plateTop = floor:PointToWorldSpace(Vector3.new(0, 4.41, -0.3))
 	for i = 1, 4 do
-		scene.slots[i] = floor * CFrame.new((i - 2.5) * 4.55, 0, -6.5)
+		scene.slots[i] = floor * CFrame.new((i - 2.5) * Config.QUEUE_SPACING, 0, -6.5)
 	end
-	scene.spawnCFrame = floor * CFrame.new(18, 0, -6.5)
+	scene.spawnCFrame = floor * CFrame.new(Config.QUEUE_SPAWN_X, 0, -6.5)
 	scene.exitCFrame = floor * CFrame.new(-18, 0, -6.5)
 	scene.angryExit = floor * CFrame.new(18, 0, -9)
 	scene.waitCFrame = floor * CFrame.new(10.1, 0, -6.5)

@@ -9,7 +9,7 @@
 -- fall back to the procedural alien so the game always runs.
 --
 -- Each customer's ticket tracks their head in the kitchen HUD,
--- so the order literally walks in with the person who wants it.
+-- appearing only after they stop at the counter.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,7 +25,7 @@ local Settings = require(script.Parent.Settings)
 local Customers = {}
 
 local MAX_ROWS = 6
-local WALK_SPEED = 9
+local WALK_SPEED = require(Shared.Config).QUEUE_WALK_SPEED
 local LEAVE_SPEED = 11
 local LEAVE_DURATION = 1.2
 local ARRIVE_EPSILON = 0.25
@@ -510,7 +510,7 @@ local function spawnCustomer(order)
 	local bill = buildTicket()
 
 	bill.panel.Activated:Connect(function()
-		if selectOrder then
+		if selectOrder and Customers.canSelect(order.id) then
 			selectOrder(order.id)
 		end
 	end)
@@ -770,7 +770,8 @@ function Customers.sync(snapshot)
 		entry.readyAt = order.readyAt
 		entry.burnAt = order.burnAt
 
-		renderTicket(entry, order, orderIndex, snapshot)
+		entry.arrived = order.arrived
+		if entry.arrived then renderTicket(entry, order, orderIndex, snapshot) end
 	end
 
 	-- Anything the snapshot dropped without an accompanying event just leaves
@@ -784,8 +785,17 @@ function Customers.sync(snapshot)
 	end
 end
 
+function Customers.canSelect(orderId: number): boolean
+	local entry = active[orderId]
+	return entry ~= nil and entry.phase == "queued" and entry.bill.gui.Visible
+end
+
 local function positionCard(entry)
-	local ticket = entry.phase == "queued" or entry.phase == "arriving"
+	local ticket = entry.phase == "queued"
+	if entry.phase == "arriving" or (ticket and (not entry.arrived or not entry.slotIndex)) then
+		entry.bill.gui.Visible = false
+		return
+	end
 	local gui = if ticket then entry.bill.gui else entry.reaction.gui
 	if not ticket and not gui.Visible then return end
 	local camera = workspace.CurrentCamera

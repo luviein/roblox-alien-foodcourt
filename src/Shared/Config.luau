@@ -7,7 +7,7 @@ local Config = {}
 -- Bumped by hand whenever something changes that you need to SEE change.
 -- Shown in the corner of the loading screen, so one glance confirms Studio is
 -- actually running the current files rather than a stale synced copy.
-Config.BUILD = "chore-bubbles-1"
+Config.BUILD = "counter-arrival-1"
 
 -- ---------------------------------------------------------------- shift ----
 -- One shift is one day: morning, afternoon and night, thirty seconds each.
@@ -53,7 +53,10 @@ Config.SPAWN_INTERVAL = {
 -- is the grade meter, so serving while it is green is a Perfect.
 
 Config.CHORE_RESPONSE_SECONDS = 10
-Config.SCRUB_SECONDS_PER_UNIT = 0.5
+Config.SCRUB_SECONDS_PER_UNIT = { dishes = 2 / 3, toilet = 0.5 }
+Config.QUEUE_SPAWN_X = 18
+Config.QUEUE_SPACING = 4.55
+Config.QUEUE_WALK_SPEED = 9
 
 Config.GRADE_PATIENCE = {
 	perfect = 0.55,

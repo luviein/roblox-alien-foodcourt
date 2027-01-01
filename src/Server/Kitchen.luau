@@ -269,11 +269,14 @@ function Kitchen:validateSelection()
 end
 
 function Kitchen:spawnOrder()
+	-- The ticket clock starts at the counter, after the walk from the aisle.
+	local slotX = (#self.orders + 1 - 2.5) * Config.QUEUE_SPACING
+	local arrival = now() + (Config.QUEUE_SPAWN_X - slotX) / Config.QUEUE_WALK_SPEED
 	local order = OrderService.create(
-		self.bag, self.nextOrderId, now(), self.loadout.orderPatience)
+		self.bag, self.nextOrderId, arrival, self.loadout.orderPatience)
 	self.nextOrderId += 1
 	table.insert(self.orders, order)
-	self:emit({ type = "orderArrived", orderId = order.id, dishId = order.dishId })
+	self:emit({ type = "orderWalking", orderId = order.id })
 	self:validateSelection()
 end
 
@@ -295,7 +298,7 @@ end
 -- cannot half-build two dishes at once.
 function Kitchen:selectSlot(slot: number)
 	local order = self.orders[slot]
-	if not order or order.id == self.activeOrderId then
+	if not order or not order.arrived or order.id == self.activeOrderId then
 		return
 	end
 	self.activeOrderId = order.id
@@ -679,7 +682,7 @@ function Kitchen:clearChore(startedAt: any)
 	local t = now()
 	if t >= chore.expiresAt then return end
 	local def = ChoreDefs.get(chore.id)
-	if def.gesture == ChoreDefs.Gesture.SCRUB and t - chore.startedAt < chore.work * Config.SCRUB_SECONDS_PER_UNIT then return end
+	if def.gesture == ChoreDefs.Gesture.SCRUB and t - chore.startedAt < chore.work * Config.SCRUB_SECONDS_PER_UNIT[chore.id] then return end
 
 	local choreId = chore.id
 	self.stats.chores += 1
@@ -747,6 +750,10 @@ function Kitchen:tick()
 	local index = 1
 	while index <= #self.orders do
 		local order = self.orders[index]
+		if not order.arrived and t >= order.createdAt then
+			order.arrived = true
+			self:emit({ type = "orderArrived", orderId = order.id, dishId = order.dishId })
+		end
 		if t >= order.expiresAt then
 			self.stats.expired += 1
 			self.combo = 0
@@ -823,6 +830,7 @@ function Kitchen:snapshot()
 			required = order.required,
 			keys = order.keys,
 			createdAt = order.createdAt,
+			arrived = order.arrived,
 			expiresAt = order.expiresAt,
 		})
 	end

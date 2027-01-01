@@ -297,7 +297,7 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 			end
 		end
 		if not nearest then return end
-		local amount = math.min(nearest.left, seconds * #patches / (need * Config.SCRUB_SECONDS_PER_UNIT))
+		local amount = math.min(nearest.left, seconds * #patches / (need * Config.SCRUB_SECONDS_PER_UNIT[id]))
 		nearest.left -= amount
 		did += amount * need / #patches
 		nearest.stain.Visible = nearest.left > 0
