@@ -4,7 +4,10 @@ local Plaza = require(script.Parent.Plaza)
 local Restaurant = require(script.Parent.Restaurant)
 
 local PlotService = {}
-local plots: { [number]: { model: Model, counter: BasePart, label: TextLabel } } = {}
+local plots: { [number]: {
+	model: Model, counter: BasePart, label: TextLabel, seats: { CFrame },
+	queue: { [number]: Attachment }, busy: { [number]: number },
+} } = {}
 local assigned: { [Player]: number } = {}
 local cooking: { [Player]: boolean } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
@@ -17,7 +20,8 @@ function PlotService.build()
 		plot.label.Text = string.format("%02d  •  AVAILABLE", i)
 		plot.counter:SetAttribute("PlotIndex", i)
 		plot.counter:AddTag("AFC_Counter")
-		plots[i] = plot
+		plots[i] = { model = plot.model, counter = plot.counter, label = plot.label,
+			seats = plot.seats, queue = {}, busy = {} }
 	end
 end
 
@@ -89,10 +93,68 @@ function PlotService.remove(player: Player)
 	end
 	assigned[player] = nil
 	local plot = plots[index]
+	for _, guest in plot.queue do guest:Destroy() end
+	table.clear(plot.queue)
 	plot.model:SetAttribute("OwnerUserId", nil)
 	plot.label.Text = string.format("%02d  •  AVAILABLE", index)
 	local nextPlayer = table.remove(waiting, 1)
 	if nextPlayer then claim(nextPlayer, index) end
+end
+
+-- Replicate only lifecycle changes. Clients animate from the counter to the
+-- reserved stool on the server clock, without streaming poses or ticket data.
+function PlotService.syncGuests(player: Player, snapshot)
+	local index = assigned[player]
+	if not index then return end
+	local plot = plots[index]
+	for _, event in snapshot.events do
+		if event.type == "graded" or event.type == "expired" then
+			local guest = plot.queue[event.orderId]
+			if not guest then continue end
+			plot.queue[event.orderId] = nil
+			if event.type == "graded" and event.grade ~= "Fail" then
+				local now = snapshot.serverTime
+				local nearest, best = nil, math.huge
+				for i, seat in plot.seats do
+					local distance = (seat.Position - guest.WorldPosition).Magnitude
+					if (plot.busy[i] or 0) <= now and distance < best then
+						nearest, best = i, distance
+					end
+				end
+				if nearest then
+					plot.busy[nearest] = now + 15
+					guest:SetAttribute("Seat", plot.seats[nearest])
+					guest:SetAttribute("Served", now)
+					event.dining = true
+					game:GetService("Debris"):AddItem(guest, 15)
+					continue
+				end
+			end
+			guest:Destroy()
+		elseif event.type == "shiftEnded" or event.type == "shiftStarted" then
+			for _, guest in plot.queue do guest:Destroy() end
+			table.clear(plot.queue)
+		end
+	end
+	for slot, order in snapshot.orders do
+		local guest = plot.queue[order.id]
+		if guest and guest:GetAttribute("Slot") == slot then continue end
+		if not guest then
+			guest = Instance.new("Attachment")
+			guest.Name = "Guest"
+			guest:SetAttribute("Owner", player.UserId)
+			guest:SetAttribute("Born", order.createdAt)
+			guest:SetAttribute("Order", order.id)
+			guest:SetAttribute("Dish", order.dishId)
+			plot.queue[order.id] = guest
+		end
+		guest.Position = Vector3.new((2.5 - slot) * 4.55, -2, 6.5)
+		guest:SetAttribute("Slot", slot)
+		if not guest.Parent then
+			guest.Parent = plot.counter
+			guest:AddTag("AFC_Guest")
+		end
+	end
 end
 
 function PlotService.atCounter(player: Player): boolean

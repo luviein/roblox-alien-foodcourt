@@ -8,16 +8,16 @@
 -- pool is empty -- no asset ids filled in yet, or the web calls failed -- we
 -- fall back to the procedural alien so the game always runs.
 --
--- Each customer carries their own ticket on a BillboardGui above their head,
+-- Each customer's ticket tracks their head in the kitchen HUD,
 -- so the order literally walks in with the person who wants it.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DishDefs = require(Shared.DishDefs)
 
 local Alien = require(script.Parent.Alien)
+local Dining = require(script.Parent.Dining)
 local NpcAnimator = require(script.Parent.NpcAnimator)
 local Face = require(script.Parent.Face)
 local Settings = require(script.Parent.Settings)
@@ -63,7 +63,6 @@ local COLOR = {
 
 local scene: any = nil
 local active: { [number]: any } = {}
-local nextSeed = 1
 local warnedNoJoints = false
 local selectOrder: any = nil
 
@@ -71,7 +70,7 @@ local selectOrder: any = nil
 -- rig pipeline is settled.
 local DEBUG_BODY = false
 
--- ------------------------------------------------------------- billboard ---
+-- --------------------------------------------------------------- tickets ---
 
 local function make(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
@@ -84,40 +83,20 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	return instance
 end
 
--- Tickets live here rather than under the customer, so their buttons receive
--- input. One ScreenGui holds them all; Adornee does the positioning.
-local ticketScreen: ScreenGui? = nil
-
-local function ticketLayer(): Instance
-	if ticketScreen and ticketScreen.Parent then
-		return ticketScreen
-	end
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	ticketScreen = make("ScreenGui", {
-		Name = "AFC_Tickets",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 5,   -- under the prep panel and the settings modal
-	}, playerGui)
-	return ticketScreen :: ScreenGui
+-- Project into the cooking HUD so the real stall canopy cannot occlude a
+-- ticket and modal panels still cover every clickable control.
+local function card(name: string)
+	return make("Frame", {
+		Name = name,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Visible = false,
+		ZIndex = 3,
+	}, scene.hud)
 end
 
-local function buildBillboard(adornee: BasePart, heightOffset: number)
-	-- Parented to PlayerGui with an Adornee, NOT to the part itself. A
-	-- BillboardGui living in Workspace renders fine but does not reliably
-	-- deliver input to the buttons inside it -- the ticket looked clickable,
-	-- sat on top of everything, and swallowed every click. Adornee keeps it
-	-- pinned above the customer's head either way.
-	local gui = make("BillboardGui", {
-		Name = "Ticket",
-		Adornee = adornee,
-		Active = true,
-		AlwaysOnTop = true,
-		LightInfluence = 0,
-		Size = UDim2.fromScale(4.4, 3.6),
-		StudsOffset = Vector3.new(0, heightOffset, 0),
-		MaxDistance = 300,
-	}, ticketLayer())
+local function buildTicket()
+	local gui = card("Ticket")
 
 	-- A button, not a Frame: clicking a ticket picks up that order, which is
 	-- how you reach one that is not simply next in line.
@@ -244,18 +223,8 @@ local function buildBillboard(adornee: BasePart, heightOffset: number)
 end
 
 -- A big emoji that pops above the head on serve or walk-out.
-local function buildReactionBubble(adornee: BasePart, heightOffset: number)
-	local gui = make("BillboardGui", {
-		Name = "Reaction",
-		Adornee = adornee,
-		AlwaysOnTop = true,
-		LightInfluence = 0,
-		Size = UDim2.fromScale(2.6, 2.6),
-		StudsOffset = Vector3.new(0, heightOffset, 0),
-		MaxDistance = 300,
-		Enabled = false,
-	}, adornee)
-
+local function buildReactionBubble()
+	local gui = card("Reaction")
 	local label = make("TextLabel", {
 		Name = "Emoji",
 		BackgroundTransparency = 1,
@@ -292,13 +261,14 @@ end
 -- the world. Before it is parented the model carries attachments and NO
 -- joints, so binding the animator first found nothing to drive and every
 -- customer stood in a T-pose while being slid around.
-local function buildRigCustomer(parent: Instance)
+local function buildRigCustomer(parent: Instance, seed: number)
 	local pool = rigPool()
 	if #pool == 0 then
 		return nil
 	end
 
-	local model = pool[math.random(1, #pool)]:Clone()
+	table.sort(pool, function(a, b) return a.Name < b.Name end)
+	local model = pool[1 + (seed - 1) % #pool]:Clone()
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local head = model:FindFirstChild("Head") :: BasePart?
@@ -393,6 +363,7 @@ local function buildRigCustomer(parent: Instance)
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = Color3.fromRGB(235, 60, 50)
 	highlight.FillTransparency = 1
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.OutlineTransparency = 1
 	highlight.Parent = model
 
@@ -417,7 +388,6 @@ local function buildRigCustomer(parent: Instance)
 		model = model,
 		root = root,
 		adornee = head or root,
-		billboardOffset = 2.4,
 		yOffset = yOffset,
 		highlight = highlight,
 		rig = rig,
@@ -448,14 +418,14 @@ end
 -- headed like a real character, so it takes the same animator and the same
 -- drawn face as an R15 rig -- no second code path, and no silent loss of
 -- limbs or expression when the avatar pool fails to build.
-local function buildAlienCustomer(parent: Instance)
-	local alien = Alien.build(nextSeed)
+local function buildAlienCustomer(parent: Instance, seed: number)
+	local alien = Alien.build(seed)
 	alien.model.Parent = parent
-	nextSeed += 1
 
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = Color3.fromRGB(235, 60, 50)
 	highlight.FillTransparency = 1
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.OutlineTransparency = 1
 	highlight.Parent = alien.model
 
@@ -464,7 +434,6 @@ local function buildAlienCustomer(parent: Instance)
 		model = alien.model,
 		root = alien.root,
 		adornee = alien.head,
-		billboardOffset = 2.4,
 		yOffset = alien.yOffset,
 		highlight = highlight,
 		-- false: the alien is authored with its arms already down.
@@ -523,8 +492,14 @@ local function reportBody(body)
 	make("UITextSizeConstraint", { MaxTextSize = 14 }, label)
 end
 
+local function guestBody(orderId: number, born: number)
+	-- Pick the same appearance on each observing client, including late joins.
+	local seed = (math.floor(born * 1000) + orderId) % 1000000 + 1
+	return buildRigCustomer(scene.folder, seed) or buildAlienCustomer(scene.folder, seed)
+end
+
 local function spawnCustomer(order)
-	local body = buildRigCustomer(scene.folder) or buildAlienCustomer(scene.folder)
+	local body = guestBody(order.id, order.createdAt)
 
 	if not reportedFirst then
 		reportedFirst = true
@@ -532,14 +507,14 @@ local function spawnCustomer(order)
 	end
 
 
-	local bill = buildBillboard(body.adornee, body.billboardOffset)
+	local bill = buildTicket()
 
 	bill.panel.Activated:Connect(function()
 		if selectOrder then
 			selectOrder(order.id)
 		end
 	end)
-	local reaction = buildReactionBubble(body.adornee, body.billboardOffset - 0.5)
+	local reaction = buildReactionBubble()
 	local spawnPosition = scene.spawnCFrame.Position
 
 	local entry = {
@@ -566,6 +541,7 @@ end
 local function destroyCustomer(entry)
 	-- The ticket lives in PlayerGui, not under the model, so it has to be
 	-- cleaned up explicitly.
+	entry.reaction.gui:Destroy()
 	entry.bill.gui:Destroy()
 	entry.body.model:Destroy()
 	active[entry.orderId] = nil
@@ -580,7 +556,7 @@ local function setModelTransparency(entry, alpha: number)
 	-- The ticket stays hidden once they are leaving. Re-enabling it here put
 	-- it back on screen behind the reaction emoji, and two overlapping
 	-- AlwaysOnTop billboards flicker against each other.
-	entry.bill.gui.Enabled = false
+	entry.bill.gui.Visible = false
 	entry.reaction.label.TextTransparency = alpha
 end
 
@@ -614,10 +590,17 @@ function Customers.init(sceneRefs, onSelectOrder)
 	scene = sceneRefs
 	selectOrder = onSelectOrder
 	active = {}
+	Dining.init(function(ambient: number?, orderId: number, born: number)
+		if ambient then return buildAlienCustomer(scene.folder, ambient) end
+		return guestBody(orderId, born)
+	end)
 end
+
+Customers.updateDining = Dining.update
 
 function Customers.clear()
 	for _, entry in active do
+		entry.reaction.gui:Destroy()
 		entry.bill.gui:Destroy()
 		entry.body.model:Destroy()
 	end
@@ -628,7 +611,7 @@ end
 -- "Expired" for a walk-out. Events arrive inside the snapshot that drops the
 -- order, ahead of the sync that notices it is gone, so the reaction is set
 -- before anything starts leaving.
-function Customers.markExit(orderId: number, outcome: string)
+function Customers.markExit(orderId: number, outcome: string, dining: boolean?)
 	local entry = active[orderId]
 	if not entry or entry.phase == "reacting" or entry.phase == "leaving" then
 		return
@@ -637,6 +620,7 @@ function Customers.markExit(orderId: number, outcome: string)
 	local reaction = REACTIONS[outcome] or REACTIONS.Expired
 
 	entry.mood = reaction.mood
+	entry.dining = dining
 	entry.phase = "reacting"
 	entry.reactClock = 0
 
@@ -646,9 +630,9 @@ function Customers.markExit(orderId: number, outcome: string)
 		Face.set(entry.body.face, if reaction.mood == "angry" then -1 else 1)
 	end
 
-	entry.bill.gui.Enabled = false
+	entry.bill.gui.Visible = false
 	entry.reaction.label.Text = reaction.emoji
-	entry.reaction.gui.Enabled = Settings.values.reactionBubbles
+	entry.reaction.gui.Visible = Settings.values.reactionBubbles
 end
 
 local function renderTicket(entry, order, slotIndex: number, snapshot)
@@ -795,9 +779,28 @@ function Customers.sync(snapshot)
 		if not seen[orderId] and entry.phase ~= "leaving" and entry.phase ~= "reacting" then
 			entry.phase = "leaving"
 			entry.leaveClock = 0
-			entry.bill.gui.Enabled = false
+			entry.bill.gui.Visible = false
 		end
 	end
+end
+
+local function positionCard(entry)
+	local ticket = entry.phase == "queued" or entry.phase == "arriving"
+	local gui = if ticket then entry.bill.gui else entry.reaction.gui
+	if not ticket and not gui.Visible then return end
+	local camera = workspace.CurrentCamera
+	local size = camera.ViewportSize
+	local head = entry.body.adornee
+	local projected, visible = camera:WorldToViewportPoint(head.Position + Vector3.yAxis * (head.Size.Y/2 + 0.13))
+	if ticket then gui.Visible = visible end
+	local width = math.min(size.Y * 0.202, size.X * 0.219)
+	local height = width * 0.81
+	if not ticket then
+		width = height * 0.7
+		height = width
+	end
+	gui.Size = UDim2.fromOffset(width, height)
+	gui.Position = UDim2.fromOffset(projected.X, math.max(size.Y * 0.134, projected.Y - height))
 end
 
 function Customers.update(dt: number, _snapshot)
@@ -818,6 +821,10 @@ function Customers.update(dt: number, _snapshot)
 			walking = false
 
 			if entry.reactClock >= REACT_DURATION then
+				if entry.dining and Dining.take(entry) then
+					active[entry.orderId] = nil
+					continue
+				end
 				entry.phase = "leaving"
 				entry.leaveClock = 0
 			end
@@ -826,12 +833,7 @@ function Customers.update(dt: number, _snapshot)
 			entry.leaveClock += dt
 
 			local angry = entry.mood == "angry"
-			local exitPosition = scene.exitCFrame.Position
-			local goal = Vector3.new(
-				exitPosition.X * (if angry then -1 else 1),
-				exitPosition.Y,
-				exitPosition.Z + (if angry then -6 else 0)
-			)
+			local goal = if angry then scene.angryExit.Position else scene.exitCFrame.Position
 
 			local speed = if angry then LEAVE_SPEED * 1.6 else LEAVE_SPEED
 			local toGoal = goal - entry.position
@@ -910,7 +912,7 @@ function Customers.update(dt: number, _snapshot)
 
 		local lookAt = if heading.Magnitude > 0.001
 			then position + heading.Unit
-			else position + Vector3.new(0, 0, 1)   -- squared up to the counter
+			else position - scene.frame.LookVector
 
 		-- Move the anchored root ONLY. Model:PivotTo sets every part's CFrame
 		-- while preserving their current offsets, which overwrites the pose
@@ -919,6 +921,7 @@ function Customers.update(dt: number, _snapshot)
 		-- the Motor6D chain carry the rest of the body, which is the whole
 		-- point of having joints.
 		body.root.CFrame = CFrame.lookAt(position, lookAt)
+		positionCard(entry)
 	end
 end
 

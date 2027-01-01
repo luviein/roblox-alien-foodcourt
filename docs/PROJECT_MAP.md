@@ -1,6 +1,6 @@
 # Alien Food Court project map
 
-Verified 2027-01-01 with the orbital plaza, mobile cooking and close-up chores. Config.BUILD reads `airlock-lab-1`. Rojo 7.7.0 build and all 222 assertions passed in Studio using a temporary copy of the startup suite. A temporary single-client Studio harness passed 12 checks covering assignment, spawn, walking, access, prompt, shift, results and exit. It used debug endShift to reach Results. Concurrent clients, mobile and live saves remain unverified.
+2027-01-02 · live-counter-1. Rojo build and 228 Studio assertions passed. Concurrent clients, mobile and live saves remain unverified.
 
 ## Runtime layout
 
@@ -8,7 +8,7 @@ Paths below are relative to src, with .luau omitted. Main scripts are entry poin
 
 ```text
 StarterPlayer.StarterPlayerScripts.Client -> PlayerScripts
-  Main.client -> PlayerGui, local Workspace.AFC_Scene, camera and sound
+  Main.client -> PlayerGui, local Workspace.AFC_LocalVisuals, camera and sound
        | StationAction, StartShift             ^ ShiftUpdate
        v                                       |
 ReplicatedStorage.Remotes   +   Shared definitions   +   CustomerRigs
@@ -28,7 +28,7 @@ Server/ShiftService.start builds Server/PlotService before registering players. 
 
 PlotService assigns a free plot on join, updates the owner sign and PlotIndex attribute and places the character near the numbered entrance after spawn. Assignments are transient. Disconnecting releases the plot to the first waiting visitor. This does not change the Roblox experience's player limit. Only one stall per plot is functional.
 
-Client/Main.client attaches a local ProximityPrompt to the owned AFC_Counter tag. StationAction enterCounter has no target ID. The server resolves ownership and checks Idle state, living character, approach side and distance. It anchors the owner behind the counter. ShiftUpdate.atCounter switches input, lighting, HUD and camera to the private cooking set at Y=500. Other players can see the avatar in the booth. Orders and customer visuals remain private. StationAction leaveCounter only works in Idle. Continue from Results first. Returning restores walking and the normal camera. No new persistent fields.
+Client/Main.client attaches a local ProximityPrompt to the owned AFC_Counter tag. StationAction enterCounter has no target ID. The server resolves ownership and checks Idle state, living character, approach side and distance. It anchors the owner behind the counter. ShiftUpdate.atCounter switches input, HUD and camera to the assigned counter in the shared plaza. Scene hides the owner locally. Order cards and food preparation remain private. Chat is hidden during Service and restored afterward. PlotService replicates queue markers and reserves up to four dining spots per stall. Client/Dining animates guests and ambient diners against server time at the real tables. Other players can see the avatar in the booth. StationAction leaveCounter only works in Idle. Continue from Results first. Returning restores walking and the normal camera. No new persistent fields.
 
 ### Join and presentation
 

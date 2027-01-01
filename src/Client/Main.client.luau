@@ -67,6 +67,7 @@ local refs
 Scene.explore()
 local scene = Scene.build()
 local atCounter = false
+local chatWasEnabled: boolean? = nil
 
 FoodStack.init(scene)
 Audio.init()
@@ -96,6 +97,7 @@ local function refreshPrompt()
 		for _, part in CollectionService:GetTagged("AFC_Counter") do
 			if part:GetAttribute("PlotIndex") == index then
 				prompt.Parent = part
+				if part:IsA("BasePart") then Scene.place(scene, part.CFrame) end
 				return
 			end
 		end
@@ -246,6 +248,7 @@ refs = UI.build(playerGui, {
 })
 
 refs.screen.Enabled = false
+scene.hud = refs.root
 local settingsPanel = SettingsUI.build(playerGui)
 local lab = nil
 if RunService:IsStudio() and Config.DEBUG_COMMANDS then
@@ -536,7 +539,7 @@ local function handleEvent(event)
 		UI.flashGrade(refs, event)
 		-- The grade goes straight through: the customer picks their own
 		-- reaction face from it, so Perfect and Sloppy do not look identical.
-		Customers.markExit(event.orderId, event.grade)
+		Customers.markExit(event.orderId, event.grade, event.dining)
 
 		if event.grade == "Fail" then
 			FoodStack.dump()
@@ -606,6 +609,16 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 	end
 
 	snapshot = newSnapshot
+	-- Core chat intercepts clicks on the leftmost order card.
+	if snapshot.atCounter and snapshot.state == "Service" then
+		if chatWasEnabled == nil then
+			chatWasEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+		end
+	elseif chatWasEnabled ~= nil then
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, chatWasEnabled)
+		chatWasEnabled = nil
+	end
 	if heldInput and (not snapshot.atCounter or snapshot.state ~= "Service"
 		or snapshot.activeOrderId ~= heldOrder or not searKeyFor(snapshot)) then
 		heldInput = nil
@@ -617,8 +630,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 		refs.screen.Enabled = atCounter
 		refreshPrompt()
 		if atCounter then
-			Scene.applyLighting()
-			Scene.lockCamera()
+			Scene.lockCamera(scene)
 		else
 			ShopUI.setOpen(shop, false)
 			DraftUI.setOpen(draft, false)
@@ -656,6 +668,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 end)
 
 RunService.RenderStepped:Connect(function(dt)
+	Customers.updateDining(dt)
 	if not atCounter then return end
 	UI.renderTimers(refs, snapshot)
 	Customers.update(dt, snapshot)

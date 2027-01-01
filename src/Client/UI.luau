@@ -1220,7 +1220,7 @@ function UI.build(playerGui: Instance, callbacks): any
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.985),
-		Size = UDim2.fromScale(0.62, 0.42),
+		Size = UDim2.fromScale(0.62, 0.36),
 		Visible = false,
 	}, root)
 	corner(prep, 12)

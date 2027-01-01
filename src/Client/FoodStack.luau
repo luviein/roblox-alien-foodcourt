@@ -56,7 +56,7 @@ local function createLayer(ingredientId: string, targetPosition: Vector3): Part?
 
 	-- A little randomised tilt and spin so a stack never looks machine-made.
 	local tilt = math.rad(visual.tilt or 0)
-	local orientation = CFrame.Angles(
+	local orientation = scene.frame.Rotation * CFrame.Angles(
 		rng:NextNumber(-tilt, tilt),
 		rng:NextNumber(-math.pi, math.pi),
 		rng:NextNumber(-tilt, tilt)
@@ -190,8 +190,7 @@ function FoodStack.serve()
 
 	for index, entry in flung do
 		local layer = entry.part
-		local goal = layer.CFrame
-			* CFrame.new(0, 1.5 + index * 0.2, -6)
+		local goal = (layer.CFrame + scene.frame:VectorToWorldSpace(Vector3.new(0, 1.5 + index * 0.2, -6)))
 			* CFrame.Angles(math.rad(40), 0, 0)
 
 		TweenService:Create(

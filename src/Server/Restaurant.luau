@@ -14,6 +14,7 @@ local LEAF = Color3.fromRGB(110, 182, 52)
 
 function Restaurant.build(parent: Model, index: number, frame: CFrame)
 	local model = Instance.new("Model")
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Name = string.format("Restaurant%02d", index)
 
 	local function block(name: string, size: Vector3, at: CFrame, color: Color3, solid: boolean?, lit: boolean?): Part
@@ -78,14 +79,23 @@ function Restaurant.build(parent: Model, index: number, frame: CFrame)
 	label.Parent = surface
 
 	local counter = block("Counter", Vector3.new(17, 4, 3), CFrame.new(0, 2, -55), STEEL, true)
-	block("Worktop", Vector3.new(17.4, 0.38, 3.5), CFrame.new(0, 4, -55), WHITE)
+	block("Worktop", Vector3.new(17.4, 0.38, 3.5), CFrame.new(0, 4, -55), Color3.fromRGB(176, 191, 220))
+	block("PrepMat", Vector3.new(7.5, 0.06, 3.38), CFrame.new(0, 4.22, -55), INK)
+	disc("PlateRim", CFrame.new(0, 4.28, -54.7), 3.38, 0.06, CYAN)
+	disc("Plate", CFrame.new(0, 4.36, -54.7), 3.16, 0.1, WHITE)
 	block("Trim", Vector3.new(16.5, 0.3, 0.15), CFrame.new(0, 0.6, -53.45), CYAN, false, true)
 	local register = CFrame.new(6, 5, -55) * CFrame.Angles(math.rad(-12), 0, 0)
 	block("Register", Vector3.new(2.6, 1.8, 0.6), register, INK)
 	block("Display", Vector3.new(2.1, 1.3, 0.1), register * CFrame.new(0, 0, 0.31), CYAN, false, true)
+	block("CashierDisplay", Vector3.new(2.28, 1.48, 0.08), register * CFrame.new(0, 0, -0.32), STEEL)
+	for row = 1, 3 do
+		block("Receipt", Vector3.new(1.1, 0.09, 0.05), register * CFrame.new(0.35, 0.62 - row * 0.3, -0.39), WHITE)
+	end
+	block("Confirm", Vector3.new(0.48, 0.7, 0.05), register * CFrame.new(-0.67, 0, -0.39), CYAN)
 	for i, color in { ORANGE, GOLD, WHITE } do
 		local x = -7.8 + i * 0.95
 		disc("Sauce", CFrame.new(x, 4.85, -55), 0.74, 1.38, color)
+		disc("Label", CFrame.new(x, 4.83, -55), 0.76, 0.4, if i == 3 then CYAN else WHITE)
 		disc("Nozzle", CFrame.new(x, 5.7, -55), 0.24, 0.4, color)
 	end
 
@@ -102,6 +112,7 @@ function Restaurant.build(parent: Model, index: number, frame: CFrame)
 		oval("Sesame", CFrame.new(x, y, -56 + z), Vector3.new(0.55, 0.24, 0.33), WHITE)
 	end
 
+	local seats: { CFrame } = {}
 	for _, side in { -1, 1 } do
 		local tableAt = CFrame.new(side * 15, 0, -37)
 		disc("TableBase", tableAt * CFrame.new(0, 1.35, 0), 1.6, 2.7, STEEL, true)
@@ -110,6 +121,17 @@ function Restaurant.build(parent: Model, index: number, frame: CFrame)
 			local stool = tableAt * CFrame.Angles(0, seat * math.pi / 2, 0) * CFrame.new(0, 0, 4.6)
 			disc("StoolBase", stool * CFrame.new(0, 0.8, 0), 1.1, 1.6, STEEL, true)
 			disc("StoolTop", stool * CFrame.new(0, 1.8, 0), 2.35, 0.55, ORANGE, true)
+			local facing = frame * CFrame.lookAt(stool.Position, tableAt.Position)
+			if seat == 2 or seat == (if side == 1 then 3 else 1) then
+				table.insert(seats, facing)
+			elseif seat == 4 then
+				local anchor = Instance.new("Attachment")
+				anchor.Name = "Diner"
+				anchor.CFrame = counter.CFrame:ToObjectSpace(facing)
+				anchor:SetAttribute("Offset", index * 7 + side * 4)
+				anchor.Parent = counter
+				anchor:AddTag("AFC_Diner")
+			end
 		end
 
 		local planter = CFrame.new(side * 14, 0, -28)
@@ -123,7 +145,7 @@ function Restaurant.build(parent: Model, index: number, frame: CFrame)
 	end
 
 	model.Parent = parent
-	return { model = model, counter = counter, label = label }
+	return { model = model, counter = counter, label = label, seats = seats }
 end
 
 return Restaurant

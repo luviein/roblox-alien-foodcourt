@@ -381,6 +381,23 @@ function NpcAnimator.stomp(rig: Rig, clock: number): number
 	return 0
 end
 
+-- Lower onto the stool, then raise the food and nod into each bite.
+function NpcAnimator.dine(rig: Rig, sit: number, bite: number, chew: number)
+	local bent = rig.joints.RightElbow ~= nil
+	setAngle(rig, "LeftHip", 1.51 * sit, 0, 0)
+	setAngle(rig, "RightHip", 1.51 * sit, 0, 0)
+	setAngle(rig, "LeftKnee", -1.5 * sit, 0, 0)
+	setAngle(rig, "RightKnee", -1.5 * sit, 0, 0)
+	setAngle(rig, "Waist", -0.08 * sit - 0.14 * bite, 0, 0)
+	setAngle(rig, "Neck", -0.16 * sit - 0.21 * bite + 0.055 * chew, 0, 0)
+	local lift = if bent then 0.52 + 0.68 * bite else 1.02 + 0.92 * bite
+	local bend = 0.33 + 0.36 * bite
+	setAngle(rig, "RightShoulder", lift * sit, bend * sit, 0)
+	setAngle(rig, "LeftShoulder", lift * sit, -bend * sit, 0)
+	setAngle(rig, "RightElbow", (0.96 + 0.95 * bite) * sit, 0, 0)
+	setAngle(rig, "LeftElbow", (0.96 + 0.95 * bite) * sit, 0, 0)
+end
+
 -- Puts every joint back where the rig was built, for exits and cleanup.
 function NpcAnimator.reset(rig: Rig)
 	for _, joint in rig.joints do

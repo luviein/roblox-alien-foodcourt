@@ -262,6 +262,9 @@ local function pushSnapshot(player: Player)
 	end
 
 	snapshot.events = kitchen:drainEvents()
+	if snapshot.atCounter and #snapshot.events > 0 then
+		PlotService.syncGuests(player, snapshot)
+	end
 	Remotes.ShiftUpdate:FireClient(player, snapshot)
 end
 

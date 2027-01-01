@@ -60,6 +60,31 @@ local function exercise(t: any, folder: Folder)
 	t:check("second owner enters", plots.enter(b))
 	t:check("reject duplicate entry", not plots.enter(a))
 
+	local counter = (world :: any).Restaurant01.Counter
+	local reservations = {}
+	local now = workspace:GetServerTimeNow()
+	for id = 1, 5 do
+		local ticket = { id = id, createdAt = now + id, dishId = "burger" }
+		plots.syncGuests(a, { orders = { ticket }, events = {}, serverTime = now })
+		local marker
+		for _, child in counter:GetChildren() do
+			if child:GetAttribute("Order") == id then marker = child end
+		end
+		assert(marker)
+		local sold = { type = "graded", grade = "Good", orderId = id }
+		plots.syncGuests(a, { orders = {}, events = { sold }, serverTime = now })
+		local seat = marker:GetAttribute("Seat")
+		if id <= 4 then
+			t:check("distinct dining seat " .. id, seat ~= nil and not reservations[seat])
+			reservations[seat] = true
+		else
+			t:equal("full tables release guest", marker.Parent, nil)
+		end
+	end
+	plots.syncGuests(b, { orders = { { id = 8, createdAt = now, dishId = "fries" } }, events = {} })
+	plots.syncGuests(b, { orders = {}, events = { { type = "expired", orderId = 8 } } })
+	t:equal("walkout does not reserve a stool", (world :: any).Restaurant02.Counter:FindFirstChild("Guest"), nil)
+
 	local first, second = Kitchen.new({ a }), Kitchen.new({ b })
 	for _, kitchen in { first, second } do
 		kitchen:startShift({ menu = { "burger" }, seed = 42, shiftDuration = 60, orderPatience = 30 })
