@@ -81,30 +81,46 @@ local function chevron(parent: Instance, x: number, y: number)
 	end
 end
 
+-- Keep one texture across all bags and shifts. Studio can use this bundled
+-- sprite without an upload. Published places may disable editable images.
+local texture: EditableImage? = nil
+local function loadTexture(): EditableImage?
+	local sprite = require(script.Parent.TrashBagPixels)
+	local encoding = game:GetService("EncodingService")
+	local size = Vector2.new(sprite.size, sprite.size)
+	local image = game:GetService("AssetService"):CreateEditableImage({ Size = size })
+	if not image then return nil end
+	local compressed = encoding:Base64Decode(buffer.fromstring(sprite.rgba))
+	local pixels = encoding:DecompressBuffer(compressed, Enum.CompressionAlgorithm.Zstd)
+	image:WritePixelsBuffer(Vector2.zero, size, pixels)
+	return image
+end
+
 local function drawBag(root: Frame)
-	local bag = rect(root, 245, 387, 240, 240, ink)
+	local bag = rect(root, 245, 387, 266, 246, ink)
 	bag.Name = "Bag"
 	bag.BackgroundTransparency = 1
-	local body = rect(bag, 120, 142, 198, 165, ink, 70, -4)
-	gradient(body, rgb(81, 83, 118), rgb(12, 16, 30), 68)
-	outline(body, rgb(99, 125, 177), 2)
-	local base = rect(bag, 120, 177, 222, 111, ink, 32, -3)
-	gradient(base, rgb(49, 54, 83), rgb(9, 15, 28), 80)
-	local side = rect(bag, 58, 149, 74, 153, ink, 36, 26)
-	gradient(side, rgb(89, 96, 140), ink, 4)
-	local right = rect(bag, 180, 150, 63, 151, ink, 28, -24)
-	gradient(right, rgb(50, 56, 85), ink, 45)
-	local fold = rect(bag, 99, 139, 64, 171, ink, 30, 15)
-	gradient(fold, rgb(73, 80, 116), rgb(18, 21, 39), 30)
-	gradient(rect(bag, 136, 124, 52, 142, ink, 22, -18), rgb(17, 21, 39), rgb(53, 59, 85), 145)
-	rect(bag, 29, 173, 3, 75, cyan, 2, 19).BackgroundTransparency = 0.38
-	for i = -1, 1 do
-		local tie = rect(bag, 116 + i * 18, 34, 31, 55, ink, 6, i * 28 - 8)
-		gradient(tie, rgb(103, 105, 147), ink, 23)
-		outline(tie, steel, 1)
+	if not texture then
+		local ok, image = pcall(loadTexture)
+		if ok then texture = image end
 	end
-	gradient(rect(bag, 117, 64, 68, 15, ink, 7, 8), steel, ink, 82)
-	local tag = rect(bag, 171, 158, 54, 35, rgb(206, 208, 220), 4, -8)
+	if texture then
+		local sprite = Instance.new("ImageLabel")
+		sprite.Name = "TiedSack"
+		sprite.BackgroundTransparency = 1
+		sprite.Size = UDim2.fromScale(1, 1)
+		sprite.ImageContent = Content.fromObject(texture)
+		sprite.Parent = bag
+		return bag
+	end
+
+	-- Keep the task playable if the device runs out of image memory.
+	local body = rect(bag, 133, 146, 222, 176, ink, 72)
+	gradient(body, rgb(79, 82, 133), rgb(10, 14, 26), 65)
+	outline(body, steel, 2)
+	gradient(rect(bag, 133, 43, 66, 53, ink, 12, -12), steel, ink, 36)
+	gradient(rect(bag, 133, 67, 68, 14, ink, 7, 6), steel, ink, 82)
+	local tag = rect(bag, 182, 158, 54, 35, rgb(206, 208, 220), 4, -8)
 	for i, x in { 8, 13, 17, 23, 30, 34, 40, 46 } do
 		rect(tag, x, 17, if i % 3 == 0 then 5 else 2, 21, ink)
 	end
