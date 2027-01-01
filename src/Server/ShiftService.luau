@@ -495,6 +495,10 @@ local function onStationAction(player: Player, payload: any)
 		return
 	elseif not PlotService.atCounter(player) and action ~= "settings" then
 		return
+	elseif kitchen.chore and (action == "ingredient" or action == "select" or action == "selectOrder"
+		or action == "serve" or action == "scrap" or action == "searStart") then
+		-- A hold begun before the interruption can still be released.
+		return
 	elseif action == "leaveCounter" then
 		if kitchen.state ~= "Idle" then return end
 		PlotService.leave(player)
@@ -805,7 +809,7 @@ local function onStationAction(player: Player, payload: any)
 		DataService.save(player)
 
 	elseif action == "chore" then
-		kitchen:clearChore()
+		kitchen:clearChore(payload.startedAt)
 
 	elseif action == "searStart" then
 		kitchen:searStart()

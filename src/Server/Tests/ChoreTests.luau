@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChoreDefs = require(Shared.ChoreDefs)
 
 local Runner = require(script.Parent.Runner)
+local Kitchen = require(script.Parent.Parent.Kitchen)
 
 return function()
 	local t = Runner.new("chores")
@@ -101,5 +102,26 @@ return function()
 	t:check("trashy menus roll more trash", greasy > plain,
 		string.format("%d vs %d over 300", greasy, plain))
 
+	local kitchen = Kitchen.new({})
+	kitchen:startShift({ menu = { "burger" }, seed = 1, shiftDuration = 60 })
+	local now = workspace:GetServerTimeNow()
+	local chore = { id = "dishes", startedAt = now, expiresAt = now + 7, work = 3 }
+	kitchen.chore = chore
+	kitchen:clearChore(now)
+	t:equal("reject instant scrub", kitchen.stats.chores, 0)
+	chore.startedAt = now - 4
+	kitchen:clearChore(now - 20)
+	t:equal("reject previous chore", kitchen.stats.chores, 0)
+	chore.expiresAt = now - 1
+	kitchen:clearChore(chore.startedAt)
+	t:equal("expired before next tick", kitchen.chore, chore)
+	chore.expiresAt = now + 3
+	kitchen:clearChore(chore.startedAt)
+	kitchen:clearChore(chore.startedAt)
+	t:equal("clear exactly once", kitchen.stats.chores, 1)
+	t:equal("clear removes task", kitchen.chore, nil)
+	kitchen.chore = { id = "trash", startedAt = now, expiresAt = now + 9, work = 5 }
+	kitchen:clearChore(now)
+	t:equal("bags are not seconds", kitchen.stats.chores, 2)
 	return t
 end

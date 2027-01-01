@@ -14,7 +14,7 @@
 --
 -- Two gestures, because two chores that feel the same are one chore:
 --
---   fling  a decisive drag in any direction, past a threshold. Throwing
+--   fling  a decisive drag toward the airlock, past a threshold. Throwing
 --          something out. `work` counts HOW MANY -- five bags is five throws.
 --   scrub  keep the pointer moving. `work` is SECONDS of actual scrubbing,
 --          not elapsed time, so resting the hand pauses it.
@@ -46,7 +46,7 @@ ChoreDefs.List = {
 		gesture = ChoreDefs.Gesture.FLING,
 		-- Five bags out of the airlock, one throw each.
 		work = 5,
-		verb = "Throw every bag out",
+		verb = "Drag each bag into the airlock",
 		-- Base likelihood before menu tags push it around. Dishes carrying the
 		-- `trash` tag raise this one; `dishes` raises the wash.
 		weight = 1.0,
@@ -61,7 +61,7 @@ ChoreDefs.List = {
 		gesture = ChoreDefs.Gesture.SCRUB,
 		-- Three seconds of actual scrubbing. Bad, but not the worst job here.
 		work = 3,
-		verb = "Scrub until it stops",
+		verb = "Scrub all three plates until they sparkle",
 		weight = 1.0,
 		tag = "dishes",
 	},
@@ -74,7 +74,7 @@ ChoreDefs.List = {
 		gesture = ChoreDefs.Gesture.SCRUB,
 		-- Four seconds. The worst job on the station, priced accordingly.
 		work = 4,
-		verb = "Scrub. Keep scrubbing.",
+		verb = "Scrub the green stains around the bowl",
 		-- Nothing on the menu makes this more or less likely. It is simply the
 		-- universe deciding it is your problem.
 		weight = 0.45,

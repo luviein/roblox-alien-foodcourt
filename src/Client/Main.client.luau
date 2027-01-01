@@ -112,7 +112,7 @@ local consumed: { [InputObject]: boolean } = setmetatable({}, { __mode = "k" }) 
 
 local function onKey(key: string, input: InputObject?)
 	if input and consumed[input] then return end
-	if not snapshot or snapshot.state ~= "Service" then
+	if not snapshot or snapshot.state ~= "Service" or snapshot.chore then
 		return
 	end
 	sendAction({ action = "ingredient", key = key })
@@ -125,6 +125,7 @@ end
 -- Clicking a customer's ticket picks up that order, which is how you reach one
 -- that is not simply next in line.
 local function onSelectOrder(orderId: number)
+	if snapshot and snapshot.chore then return end
 	sendAction({ action = "selectOrder", orderId = orderId })
 end
 
@@ -227,8 +228,8 @@ refs = UI.build(playerGui, {
 	onScrap = onScrap,
 	onSelect = onSelect,
 	onStart = onStart,
-	onChore = function()
-		sendAction({ action = "chore" })
+	onChore = function(startedAt: number)
+		sendAction({ action = "chore", startedAt = startedAt })
 	end,
 	onOpenShop = function()
 		-- Rendered on the way open, since it is no longer redrawn while shut.
@@ -308,7 +309,7 @@ end
 
 local function beginSear(key: string, input: InputObject): boolean
 	if not atCounter or not ready or not snapshot or snapshot.state ~= "Service"
-		or searKeyFor(snapshot) ~= key then
+		or snapshot.chore or searKeyFor(snapshot) ~= key then
 		return false
 	end
 	-- Activated can arrive after the release and even after a snapshot change.
@@ -363,7 +364,7 @@ local function handleInput(_actionName: string, inputState: Enum.UserInputState,
 	local keyCode = input.KeyCode
 	local inService = snapshot ~= nil and snapshot.state == "Service"
 
-	if inService and settingsPanel.isOpen() then
+	if inService and (settingsPanel.isOpen() or snapshot.chore) then
 		return Enum.ContextActionResult.Sink
 	end
 	if inputState == Enum.UserInputState.Begin and INGREDIENT_KEYS[keyCode]

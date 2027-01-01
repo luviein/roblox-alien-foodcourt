@@ -624,16 +624,20 @@ function Kitchen:spawnChore()
 	})
 end
 
--- One key clears whatever is up. Deliberately not per-chore: every letter key
--- may be an ingredient for the dish in your hands.
-function Kitchen:clearChore()
-	if self.state ~= "Service" or not self.chore then
+-- A delayed completion belongs only to the interruption that issued it.
+function Kitchen:clearChore(startedAt: any)
+	local chore = self.chore
+	if self.state ~= "Service" or not chore or startedAt ~= chore.startedAt then
 		return
 	end
+	local t = now()
+	if t >= chore.expiresAt then return end
+	local def = ChoreDefs.get(chore.id)
+	if def.gesture == ChoreDefs.Gesture.SCRUB and t - chore.startedAt < chore.work then return end
 
-	local choreId = self.chore.id
+	local choreId = chore.id
 	self.chore = nil
-	self.nextChoreAt = now() + choreGap(self.bag.rng)
+	self.nextChoreAt = t + choreGap(self.bag.rng)
 	self.stats.chores += 1
 
 	self:emit({ type = "choreCleared", choreId = choreId })
