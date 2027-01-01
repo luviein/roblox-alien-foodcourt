@@ -3,6 +3,8 @@
 local Plaza = require(script.Parent.Plaza)
 local Restaurant = require(script.Parent.Restaurant)
 
+local Themes = require(game:GetService("ReplicatedStorage").Shared.StallThemes)
+local preferences: { [Player]: string } = {}
 local PlotService = {}
 local plots: { [number]: {
 	model: Model, counter: BasePart, label: TextLabel, seats: { CFrame },
@@ -51,8 +53,37 @@ local function spawnAtPlot(player: Player, character: Model)
 	position(player, character)
 end
 
+local function dress(index: number, id: string)
+	local plot = plots[index]
+	if plot.model:GetAttribute("Theme") == id then return end
+	local facade, label = Themes.build(Plaza.plotFrame(index), id, index)
+	label.Text = plot.label.Text
+	local old = plot.model:FindFirstChild("Facade")
+	plot.label = label
+	if old then old:Destroy() end
+	facade.Parent = plot.model
+	plot.model:SetAttribute("Theme", id)
+end
+
+-- A profile can load before assignment or while its owner is a visitor.
+function PlotService.restoreTheme(player: Player, id: any)
+	local theme = if Themes.valid(id) then id else "classic"
+	preferences[player] = theme
+	local index = assigned[player]
+	if index then dress(index, theme) end
+end
+
+function PlotService.chooseTheme(player: Player, id: any): boolean
+	local index = assigned[player]
+	if not index or cooking[player] or not Themes.valid(id) then return false end
+	if plots[index].model:GetAttribute("OwnerUserId") ~= player.UserId then return false end
+	PlotService.restoreTheme(player, id)
+	return true
+end
+
 local function claim(player: Player, index: number)
 	assigned[player] = index
+	dress(index, preferences[player] or "classic")
 	local plot = plots[index]
 	plot.model:SetAttribute("OwnerUserId", player.UserId)
 	plot.label.Text = string.format("%02d  •  %s", index, player.DisplayName)
@@ -80,6 +111,7 @@ function PlotService.join(player: Player)
 end
 
 function PlotService.remove(player: Player)
+	preferences[player] = nil
 	if connections[player] then
 		connections[player]:Disconnect()
 		connections[player] = nil
@@ -98,7 +130,7 @@ function PlotService.remove(player: Player)
 	plot.model:SetAttribute("OwnerUserId", nil)
 	plot.label.Text = string.format("%02d  •  AVAILABLE", index)
 	local nextPlayer = table.remove(waiting, 1)
-	if nextPlayer then claim(nextPlayer, index) end
+	if nextPlayer then claim(nextPlayer, index) else dress(index, "classic") end
 end
 
 -- Replicate only lifecycle changes. Clients animate from the counter to the

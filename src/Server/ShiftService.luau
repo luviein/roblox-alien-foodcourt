@@ -32,6 +32,7 @@ local kitchens: { [Player]: any } = {}
 local actionBudget: { [Player]: { count: number, windowStart: number } } = {}
 
 -- When each idle player was last sent a snapshot to keep a boost clock moving.
+local lastThemeChange: { [Player]: number } = {}
 local lastIdlePush: { [Player]: number } = {}
 
 -- Each player's conditions for today, rolled once and held until the shift is
@@ -234,6 +235,7 @@ local function pushSnapshot(player: Player)
 			settings = profile.settings,
 			unlocked = profile.unlocked,
 			upgrades = profile.upgrades,
+			stallTheme = profile.stallTheme,
 			lastEarned = kitchen.lastEarned,
 			day = profile.day,
 			recentMenus = profile.recentMenus,
@@ -276,6 +278,8 @@ local function onPlayerAdded(player: Player)
 	-- that has to change.
 	kitchens[player] = Kitchen.new({ player })
 	actionBudget[player] = { count = 0, windowStart = os.clock() }
+	local profile = DataService.get(player)
+	if profile then PlotService.restoreTheme(player, profile.stallTheme) end
 	PlotService.join(player)
 	pushSnapshot(player)
 end
@@ -285,6 +289,7 @@ local function onPlayerRemoving(player: Player)
 	kitchens[player] = nil
 	actionBudget[player] = nil
 	lastIdlePush[player] = nil
+	lastThemeChange[player] = nil
 
 	-- Was leaking. Every other registry here was cleared and this one was not,
 	-- so a day's rolled conditions stayed keyed to a Player instance that had
@@ -483,6 +488,20 @@ local function onStationAction(player: Player, payload: any)
 		-- Client just started up and wants current state. The server fires a
 		-- snapshot on PlayerAdded, but that can land before the client has
 		-- connected its handler, so the client asks once on boot.
+		pushSnapshot(player)
+		return
+	elseif action == "chooseTheme" then
+		local profile = DataService.get(player)
+		if not profile or kitchen.state ~= "Idle" then return end
+		local t = os.clock()
+		if t - (lastThemeChange[player] or -math.huge) < 1 then return end
+		local id = payload.id
+		if not PlotService.chooseTheme(player, id) then return end
+		lastThemeChange[player] = t
+		if profile.stallTheme ~= id then
+			DataService.update(player, function(data) data.stallTheme = id end)
+		end
+		kitchen:emit({ type = "themeConfirmed", id = id })
 		pushSnapshot(player)
 		return
 	elseif action == "enterCounter" then
@@ -906,6 +925,8 @@ function ShiftService.start()
 		-- snapshot it got on join: no cash, no daily tasks, and no collect
 		-- screen even for earnings already banked and waiting. A bug in one
 		-- feature should not blank the rest of them.
+		local profile = DataService.get(player)
+		if kitchens[player] and profile then PlotService.restoreTheme(player, profile.stallTheme) end
 		local ok, err = pcall(settleOffline, player)
 		if not ok then
 			warn("[offline] settling failed for " .. player.Name .. ": " .. tostring(err))

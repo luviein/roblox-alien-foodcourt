@@ -34,6 +34,7 @@ local DEFAULT = {
 	version = 1,
 
 	cash = 0,
+	stallTheme = "classic",
 	debtPaid = 0,
 
 	-- Dish ids the player can be given orders for. Everything else is locked.

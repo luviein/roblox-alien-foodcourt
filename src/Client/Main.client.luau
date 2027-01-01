@@ -82,16 +82,17 @@ end
 -- plot and checks distance. Reattach when streamed geometry comes back.
 local prompt = Instance.new("ProximityPrompt")
 local labOpen = false
+local themeOpen = false
 prompt.ActionText = "Open kitchen"
 prompt.RequiresLineOfSight = false
 prompt.MaxActivationDistance = 10
 prompt.Triggered:Connect(function()
-	if ready and not atCounter and not labOpen then sendAction({ action = "enterCounter" }) end
+	if ready and not atCounter and not labOpen and not themeOpen then sendAction({ action = "enterCounter" }) end
 end)
 
 local function refreshPrompt()
 	local index = player:GetAttribute("PlotIndex")
-	prompt.Enabled = ready and not atCounter and not labOpen
+	prompt.Enabled = ready and not atCounter and not labOpen and not themeOpen
 	if index then
 		prompt.ObjectText = string.format("Your stall • %02d", index)
 		for _, part in CollectionService:GetTagged("AFC_Counter") do
@@ -257,9 +258,34 @@ refs.screen.Enabled = false
 scene.hud = refs.root
 local settingsPanel = SettingsUI.build(playerGui)
 local lab = nil
+local pickerChat: boolean? = nil
+local themes = require(script.Parent.ThemePicker).build(playerGui, function(id: string)
+	sendAction({ action = "chooseTheme", id = id })
+end, function(open: boolean)
+	themeOpen = open
+	if open then
+		pickerChat = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+	elseif pickerChat ~= nil then
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, pickerChat)
+		pickerChat = nil
+	end
+	if lab then lab.setAvailable(ready and not atCounter and not open) end
+	refreshPrompt()
+end)
+
+local function refreshThemes()
+	local profile = snapshot and snapshot.profile
+	themes.update(ready and not atCounter and not labOpen and not settingsPanel.isOpen(),
+		player:GetAttribute("PlotIndex"), profile and profile.stallTheme)
+end
+player:GetAttributeChangedSignal("PlotIndex"):Connect(refreshThemes)
+settingsPanel.screen.Shade:GetPropertyChangedSignal("Visible"):Connect(refreshThemes)
+
 if RunService:IsStudio() and Config.DEBUG_COMMANDS then
 	lab = require(script.Parent.ChoreLab).build(playerGui, function(open: boolean)
 		labOpen = open
+		refreshThemes()
 		refreshPrompt()
 	end)
 end
@@ -532,7 +558,9 @@ end
 local function handleEvent(event)
 	local kind = event.type
 
-	if kind == "ingredientAdded" then
+	if kind == "themeConfirmed" then
+		themes.confirmed(event.id)
+	elseif kind == "ingredientAdded" then
 		UI.pulseKey(refs, event.key, true)
 		Audio.play("click")
 
@@ -647,6 +675,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 	if newSnapshot.profile then
 		Settings.apply(newSnapshot.profile.settings)
 	end
+	refreshThemes()
 	if not atCounter then return end
 
 	-- Panels are only redrawn while they are actually on screen.
@@ -738,6 +767,7 @@ local function boot()
 	if lab then lab.setAvailable(not atCounter) end
 	refreshPrompt()
 	Loading.finish(loading)
+	refreshThemes()
 
 	-- Music from the menu onward, not just during a shift.
 	Audio.startMusic()

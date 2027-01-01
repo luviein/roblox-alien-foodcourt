@@ -50,6 +50,18 @@ local function exercise(t: any, folder: Folder)
 		players[i].Character:PivotTo(plaza.plotFrame(index) * CFrame.new(0, 4, -49))
 	end
 	local a, b = players[1], players[2]
+	local stall = (world :: any).Restaurant01
+	local original = stall.Counter
+	t:check("visitor cannot change a stall", not plots.chooseTheme(players[6], "solar"))
+	t:check("reject invalid theme", not plots.chooseTheme(a, "forged"))
+	t:check("reject malformed theme", not plots.chooseTheme(a, {}))
+	for _, id in { "solar", "luxury", "classic", "cyber" } do
+		t:check("confirm " .. id, plots.chooseTheme(a, id))
+		t:equal("replicate " .. id, stall:GetAttribute("Theme"), id)
+		t:equal("preserve counter " .. id, stall.Counter, original)
+	end
+	t:equal("other theme isolated", (world :: any).Restaurant02:GetAttribute("Theme"), "classic")
+	plots.restoreTheme(players[6], "solar")
 	approach(1, 2)
 	t:check("reject another stall", not plots.enter(a))
 	approach(6, 1)
@@ -58,6 +70,7 @@ local function exercise(t: any, folder: Folder)
 	approach(2, 2)
 	t:check("first owner enters", plots.enter(a))
 	t:check("second owner enters", plots.enter(b))
+	t:check("cannot change at counter", not plots.chooseTheme(a, "classic"))
 	t:check("reject duplicate entry", not plots.enter(a))
 
 	local counter = (world :: any).Restaurant01.Counter
@@ -107,6 +120,7 @@ local function exercise(t: any, folder: Folder)
 	plots.remove(players[7])
 	plots.remove(a)
 	t:check("departure clears cooking", not plots.atCounter(a))
+	t:equal("promoted visitor gets own theme", stall:GetAttribute("Theme"), "solar")
 	t:equal("oldest visitor promoted", players[6].PlotIndex, 1)
 	t:equal("owner replicated attribute", (world :: any).Restaurant01:GetAttribute("OwnerUserId"), 6)
 	t:check("new owner enters", plots.enter(players[6]))
