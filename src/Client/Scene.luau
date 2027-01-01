@@ -28,7 +28,9 @@ function Scene.place(scene, counter: CFrame)
 	scene.exitCFrame = floor * CFrame.new(-18, 0, -6.5)
 	scene.angryExit = floor * CFrame.new(18, 0, -9)
 	scene.waitCFrame = floor * CFrame.new(10.1, 0, -6.5)
-	scene.camera = counter * CFrame.lookAt(Vector3.new(0, 5.55, -7), Vector3.new(0, 1.53, 3.35))
+	local eye = counter * CFrame.new(0, 5.85, -7) * CFrame.Angles(0, math.pi, 0)
+	scene.camera = eye * CFrame.Angles(math.rad(-16), 0, 0)
+	scene.prepCamera = eye * CFrame.Angles(math.rad(-24), 0, 0)
 end
 
 -- Hide just the local chef, including accessories added after respawn.
@@ -89,6 +91,7 @@ function Scene.lockCamera(scene)
 	camera.FieldOfView = 62
 
 	local locked = scene.camera
+	local blend = 0
 	camera.CFrame = locked
 
 	-- Re-assert every frame: respawning otherwise hands the camera back to
@@ -100,6 +103,13 @@ function Scene.lockCamera(scene)
 		end
 
 		cam.CameraType = Enum.CameraType.Scriptable
+		-- Look out across the plaza until the prep panel needs room below the plate.
+		local target = if scene.preparing then 1 else 0
+		if blend ~= target then
+			blend += (target - blend) * (1 - math.exp(-18 * dt))
+			if math.abs(target - blend) < 0.001 then blend = target end
+			locked = scene.camera:Lerp(scene.prepCamera, blend)
+		end
 
 		if shakeAmount > 0.0001 then
 			shakeAmount = math.max(0, shakeAmount - shakeDecay * shakeAmount * dt * 6)
