@@ -117,7 +117,7 @@ function Scene.lockCamera(scene)
 	end)
 end
 
-function Scene.explore()
+function Scene.explore(frame: CFrame?)
 	if respawn then respawn:Disconnect() end
 	restore()
 	shakeAmount = 0
@@ -129,6 +129,14 @@ function Scene.explore()
 		local character = Players.LocalPlayer.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then camera.CameraSubject = humanoid end
+		-- Custom inherits the previous look direction. Near the counter that
+		-- puts the camera inside the booth. Set the initial angle once only.
+		if frame and character then
+			local focus = character:GetPivot().Position + Vector3.yAxis * 1.5
+			if (focus - frame.Position).Magnitude < 18 then
+				camera.CFrame = CFrame.lookAt(focus + frame.LookVector * 12 + Vector3.yAxis * 4, focus)
+			end
+		end
 	end
 	Lighting.Ambient = Color3.fromRGB(178, 180, 211)
 	Lighting.OutdoorAmbient = Color3.fromRGB(185, 188, 213)

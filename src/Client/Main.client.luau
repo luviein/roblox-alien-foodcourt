@@ -560,6 +560,7 @@ local function handleEvent(event)
 
 	if kind == "themeConfirmed" then
 		themes.confirmed(event.id)
+		if not atCounter then Scene.explore(scene.frame) end
 	elseif kind == "ingredientAdded" then
 		UI.pulseKey(refs, event.key, true)
 		Audio.play("click")
@@ -668,7 +669,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 		else
 			ShopUI.setOpen(shop, false)
 			DraftUI.setOpen(draft, false)
-			Scene.explore()
+			Scene.explore(scene.frame)
 		end
 	end
 
