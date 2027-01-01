@@ -2,6 +2,8 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Airlock = require(script.Parent.Airlock)
+local loadSprite = require(script.Parent.LoadSprite)
+local atlas = require(script.Parent.ChoreIconPixels)
 local Bubbles = {}
 local rgb = Color3.fromRGB
 local navy, ice, white = rgb(15, 20, 48), rgb(156, 193, 235), rgb(238, 248, 255)
@@ -27,11 +29,22 @@ local function shape(parent: Instance, x: number, y: number, w: number, h: numbe
 	return f
 end
 
-local function icon(parent: Instance, id: string)
+local function icon(parent: Instance, id: string, texture: EditableImage?)
 	local art = shape(parent, 0.5, 0.41, 0.62, 0.58, navy)
 	art.BackgroundTransparency = 1
 	if id == "trash" then
 		Airlock.bagIcon(art)
+	elseif texture then
+		local sprite = Instance.new("ImageLabel")
+		sprite.Name = "ChoreIcon"
+		sprite.BackgroundTransparency = 1
+		sprite.Size = UDim2.fromScale(1, 1)
+		sprite.ScaleType = Enum.ScaleType.Fit
+		sprite.ImageContent = Content.fromObject(texture)
+		sprite.ImageRectSize = Vector2.new(atlas.size, atlas.size)
+		sprite.ImageRectOffset = Vector2.new(if id == "dishes" then 0 else atlas.size, 0)
+		sprite.Parent = art
+	-- Retain the drawn icons on devices without editable image support.
 	elseif id == "dishes" then
 		for i = 2, 0, -1 do
 			local y = 0.32 + i * 0.17
@@ -64,6 +77,7 @@ function Bubbles.build(root: Instance, accept: (string, number) -> ())
 	limit.MaxSize = Vector2.new(92, 300)
 	limit.Parent = rail
 	local buttons = {}
+	local ok, texture = pcall(loadSprite, atlas, 2)
 	for _, id in { "dishes", "trash", "toilet" } do
 		local button = Instance.new("TextButton")
 		button.Name = id
@@ -80,7 +94,7 @@ function Bubbles.build(root: Instance, accept: (string, number) -> ())
 			piece.Rotation = angle
 			ring[i] = piece
 		end
-		icon(button, id)
+		icon(button, id, if ok then texture else nil)
 		local timer = Instance.new("TextLabel")
 		timer.Name = "Timer"
 		place(timer, button, 0.5, 0.81, 0.61, 0.28, navy)

@@ -84,24 +84,14 @@ end
 -- Keep one texture across all bags and shifts. Studio can use this bundled
 -- sprite without an upload. Published places may disable editable images.
 local texture: EditableImage? = nil
-local function loadTexture(): EditableImage?
-	local sprite = require(script.Parent.TrashBagPixels)
-	local encoding = game:GetService("EncodingService")
-	local size = Vector2.new(sprite.size, sprite.size)
-	local image = game:GetService("AssetService"):CreateEditableImage({ Size = size })
-	if not image then return nil end
-	local compressed = encoding:Base64Decode(buffer.fromstring(sprite.rgba))
-	local pixels = encoding:DecompressBuffer(compressed, Enum.CompressionAlgorithm.Zstd)
-	image:WritePixelsBuffer(Vector2.zero, size, pixels)
-	return image
-end
+local loadTexture = require(script.Parent.LoadSprite)
 
 local function drawBag(root: Frame)
 	local bag = rect(root, 245, 387, 266, 246, ink)
 	bag.Name = "Bag"
 	bag.BackgroundTransparency = 1
 	if not texture then
-		local ok, image = pcall(loadTexture)
+		local ok, image = pcall(loadTexture, require(script.Parent.TrashBagPixels), 1)
 		if ok then texture = image end
 	end
 	if texture then
