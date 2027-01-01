@@ -213,19 +213,4 @@ function HypeDefs.staleSet(recentMenus, unlockedCount: number?, slots: number?):
 	return set
 end
 
--- How many menu dishes carry each chore-provoking tag, for ChoreDefs.roll.
-function HypeDefs.tagCounts(menu): { [string]: number }
-	local counts = { trash = 0, dishes = 0 }
-	for _, dish in menu do
-		local tags = dish.hype or {}
-		if tags.trash then
-			counts.trash += 1
-		end
-		if tags.dishes then
-			counts.dishes += 1
-		end
-	end
-	return counts
-end
-
 return HypeDefs

@@ -80,7 +80,13 @@ local function grime(scene: Frame, patches: { Patch }, x: number, y: number, siz
 	})
 end
 
-local function sink(scene: Frame, patches: { Patch })
+local function plateCentre(i: number, plates: number): Vector2
+	local x = 0.5 + (i - (plates + 1) / 2) * 0.302
+	local y = if plates == 3 then (if i == 2 then 0.58 else 0.46) else 0.5
+	return Vector2.new(x, y)
+end
+
+local function sink(scene: Frame, patches: { Patch }, plates: number)
 	box(scene, 0.5, 0.5, 0.97, 0.94, ice, 0.14)
 	box(scene, 0.5, 0.51, 0.95, 0.89, steel, 0.13)
 	box(scene, 0.5, 0.53, 0.93, 0.81, water, 0.13)
@@ -90,9 +96,9 @@ local function sink(scene: Frame, patches: { Patch })
 		dot(bubble, 0.5, 0.55, 0.79, water)
 		dot(bubble, 0.32, 0.29, 0.22, white)
 	end
-	for i = 1, 3 do
-		local x = 0.5 + (i - 2) * 0.302
-		local y = if i == 2 then 0.58 else 0.46
+	for i = 1, plates do
+		local centre = plateCentre(i, plates)
+		local x, y = centre.X, centre.Y
 		box(scene, x, y + 0.035, 0.29, 0.58, steel, 0.5)
 		local plate = box(scene, x, y, 0.29, 0.58, white, 0.5)
 		dot(plate, 0.5, 0.5, 0.93, rgb(69, 126, 197))
@@ -105,7 +111,7 @@ local function sink(scene: Frame, patches: { Patch })
 	end
 end
 
-local function washroom(scene: Frame, patches: { Patch })
+local function washroom(scene: Frame, patches: { Patch }, stains: number)
 	for i = 0, 7 do
 		for j = 0, 3 do
 			box(scene, (i + 0.5) / 8, (j + 0.5) / 4, 0.121, 0.242, rgb(72, 129, 160), 0.06)
@@ -122,8 +128,8 @@ local function washroom(scene: Frame, patches: { Patch })
 	dot(rim, 0.5, 0.55, 0.56, water)
 	dot(rim, 0.5, 0.48, 0.29, rgb(23, 104, 152))
 	dot(rim, 0.5, 0.46, 0.2, steel)
-	for i = 1, 6 do
-		local angle = i * math.pi / 3
+	for i = 1, stains do
+		local angle = i * math.pi * 2 / stains
 		grime(scene, patches, 0.5 + 0.122 * math.cos(angle), 0.55 + 0.244 * math.sin(angle), 0.071, 0)
 	end
 end
@@ -251,7 +257,11 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 		if id == "trash" then
 			tool = airlock(board)
 		else
-			if id == "dishes" then sink(board, patches) else washroom(board, patches) end
+			if id == "dishes" then
+				sink(board, patches, math.round(need))
+			else
+				washroom(board, patches, math.round(need) + 2)
+			end
 			local brush = box(board, 0, 0, 0.118, 0.145, gold, 0.22)
 			brush.Rotation = -20
 			if id == "dishes" then
@@ -288,7 +298,7 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 			if patch.left <= 0 then continue end
 			local group = patch.group
 			local centre = if group == 0 then Vector2.new(0.5, 0.55)
-				else Vector2.new(0.5 + (group - 2) * 0.302, if group == 2 then 0.58 else 0.46)
+				else plateCentre(group, math.round(need))
 			if distance(at, centre) > (if group == 0 then 0.21 else 0.15) then continue end
 			local d = distance(at, patch.centre)
 			if d < best and d < 0.115 then

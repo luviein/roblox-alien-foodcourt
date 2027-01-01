@@ -61,9 +61,22 @@ ShopDefs.DishCost = {
 	six_yolk_omelette = 23000,
 }
 
+local function choreUpgrade(id: string, name: string, blurb: string)
+	return {
+		id = id, name = name, blurb = blurb,
+		levels = { 800, 2000 }, baseValue = 0, perLevel = 1,
+	}
+end
+
 -- Permanent upgrades. `levels` is a list of costs; buying level N costs
 -- levels[N]. `apply` describes what each level is worth.
 ShopDefs.Upgrades = {
+	dishesCapacity = choreUpgrade("dishesCapacity", "Extra Crockery", "Serve 1 more plated meal before washing per level."),
+	dishesEase = choreUpgrade("dishesEase", "Sonic Dishwasher", "Wash 1 fewer plate per batch per level."),
+	trashCapacity = choreUpgrade("trashCapacity", "Larger Bin", "Serve 1 more fried order before taking out trash per level."),
+	trashEase = choreUpgrade("trashEase", "Trash Compactor", "Throw 1 fewer bag per cleanup per level."),
+	toiletCapacity = choreUpgrade("toiletCapacity", "Extra Stall", "Serve 1 more customer before cleaning per level."),
+	toiletEase = choreUpgrade("toiletEase", "Power Brush", "Remove 1 stain and 1 second of scrubbing per level."),
 	slots = {
 		id = "slots",
 		name = "Counter Space",
@@ -141,7 +154,10 @@ ShopDefs.Upgrades = {
 	},
 }
 
-ShopDefs.UpgradeOrder = { "slots", "patience", "tips", "shift", "cell" }
+ShopDefs.UpgradeOrder = {
+	"slots", "patience", "tips", "shift", "cell",
+	"dishesCapacity", "dishesEase", "trashCapacity", "trashEase", "toiletCapacity", "toiletEase",
+}
 
 -- Upgrades that no longer exist. Any levels a player already bought are
 -- refunded at full price on their next load, because taking away something

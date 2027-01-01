@@ -74,33 +74,70 @@ return function()
 	t:equal("an unknown chore still asks for something",
 		ChoreDefs.workFor(nil), 1)
 
-	-- ------------------------------------------------------------- rolling --
-
-	local rng = Random.new(7)
-	local rolledReal = true
-	for _ = 1, 50 do
-		local picked = ChoreDefs.roll(rng, {})
-		if not picked or not ChoreDefs.get(picked.id) then
-			rolledReal = false
-		end
+	-- Drive the same award path used by the grill, prep counter and fryer.
+	local function shift(upgrades: { [string]: number }?)
+		local k = Kitchen.new({})
+		k:startShift({ menu = { "burger" }, seed = 7, shiftDuration = 60, orderSlots = 3, upgrades = upgrades })
+		return k
 	end
-	t:check("every roll returns a real chore", rolledReal)
-
-	-- A menu heavy in one tag should bury the player in that chore.
-	local plain = 0
-	local greasy = 0
-	local plainRng = Random.new(11)
-	local greasyRng = Random.new(11)
-	for _ = 1, 300 do
-		if ChoreDefs.roll(plainRng, {}).id == "trash" then
-			plain += 1
-		end
-		if ChoreDefs.roll(greasyRng, { trash = 3 }).id == "trash" then
-			greasy += 1
-		end
+	local function serve(k, station: string, grade: string?)
+		k:award({ id = 1, station = station, baseValue = 10 }, grade or "Good")
 	end
-	t:check("trashy menus roll more trash", greasy > plain,
-		string.format("%d vs %d over 300", greasy, plain))
+	local function clear(k)
+		k.chore.startedAt -= k.chore.work
+		k:clearChore(k.chore.startedAt)
+	end
+
+	local mixed = shift(nil)
+	serve(mixed, "Prep")
+	serve(mixed, "Fryer")
+	serve(mixed, "Grill")
+	serve(mixed, "Prep", "Fail")
+	serve(mixed, "Fryer", "Fail")
+	t:equal("two plates and one wrapper cause no chore", mixed.chore, nil)
+	serve(mixed, "Prep")
+	t:equal("third plated sale", mixed.chore.id, "dishes")
+	t:equal("three dirty plates", mixed.chore.work, 3)
+	clear(mixed)
+	serve(mixed, "Fryer")
+	t:equal("second fried sale across washes", mixed.chore.id, "trash")
+	clear(mixed)
+	serve(mixed, "Fryer")
+	t:equal("six customers of any kind", mixed.chore.id, "toilet")
+
+	local plated = shift(nil)
+	for _ = 1, 3 do serve(plated, "Prep") end
+	clear(plated)
+	for _ = 1, 3 do serve(plated, "Grill") end
+	t:equal("sixth plate prioritizes washing", plated.chore.id, "dishes")
+	plated.shiftEndsAt = workspace:GetServerTimeNow() - 1
+	plated.chore.expiresAt = plated.shiftEndsAt
+	plated:tick()
+	t:equal("timeout starts queued toilet", plated.chore.id, "toilet")
+	t:equal("last customer still requires cleanup", plated.state, "Service")
+	clear(plated)
+	plated:tick()
+	t:equal("final cleanup ends shift", plated.state, "Results")
+	plated:closeResults()
+	plated:startShift({ menu = { "burger" }, seed = 7, shiftDuration = 60 })
+	t:equal("new shift resets customer count", plated.cleanup.toilet.count, 0)
+
+	local upgraded = shift({ dishesCapacity = 1, dishesEase = 2, trashEase = 1, toiletCapacity = 2 })
+	for _ = 1, 3 do serve(upgraded, "Prep") end
+	t:equal("extra crockery delays washing", upgraded.chore, nil)
+	serve(upgraded, "Prep")
+	t:equal("dishwasher leaves one plate", upgraded.chore.work, 1)
+	clear(upgraded)
+	for _ = 1, 2 do serve(upgraded, "Fryer") end
+	t:equal("compactor leaves four bags", upgraded.chore.work, 4)
+	clear(upgraded)
+	t:equal("toilet capacity independent", upgraded.chore, nil)
+	for _ = 1, 2 do serve(upgraded, "Fryer") end
+	clear(upgraded)
+	t:equal("queued after successful trash run", upgraded.chore.id, "toilet")
+	local other = shift({ trashCapacity = 2, toiletEase = 2 })
+	t:equal("larger bin", other.cleanup.trash.every, 4)
+	t:equal("power brush", other.cleanup.toilet.work, 2)
 
 	local kitchen = Kitchen.new({})
 	kitchen:startShift({ menu = { "burger" }, seed = 1, shiftDuration = 60 })

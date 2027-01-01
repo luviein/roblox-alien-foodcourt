@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local ChoreDefs = require(Shared.ChoreDefs)
+local ShopDefs = require(Shared.ShopDefs)
 local HypeDefs = require(Shared.HypeDefs)
 local DishDefs = require(Shared.DishDefs)
 
@@ -34,12 +35,6 @@ local function curveValue(curve, progress: number): number
 		end
 	end
 	return result
-end
-
--- Seconds until the next interruption. Randomised so chores never become
--- something you can count down to and pre-empt.
-local function choreGap(rng: Random): number
-	return rng:NextNumber(Config.CHORE_GAP[1], Config.CHORE_GAP[2])
 end
 
 -- A shift's tally, zeroed.
@@ -85,7 +80,7 @@ function Kitchen.new(participants: { Player })
 	self.nextSpawnAt = 0
 	self.fumbleUntil = 0
 	self.chore = nil
-	self.nextChoreAt = 0
+	self.cleanup = {}
 	self.phase = ""
 	self.hype = 1
 
@@ -142,7 +137,18 @@ function Kitchen:startShift(loadout)
 	self.nextSpawnAt = t + 1.0   -- brief beat before the first ticket
 	-- Nothing interrupts in the opening moments; let them get going first.
 	self.chore = nil
-	self.nextChoreAt = t + choreGap(self.bag.rng) * 0.6
+	local upgrades = loadout.upgrades or {}
+	for _, id in ChoreDefs.Order do
+		local def = ChoreDefs.get(id)
+		local capacity = id .. "Capacity"
+		local ease = id .. "Ease"
+		local saved = ShopDefs.valueOf(ease, upgrades[ease] or 0)
+		self.cleanup[id] = {
+			count = 0,
+			every = def.every + ShopDefs.valueOf(capacity, upgrades[capacity] or 0),
+			work = ChoreDefs.workFor(def, saved / def.work),
+		}
+	end
 	self.phase = ""
 	self.hype = (loadout.hypeByPhase and loadout.hypeByPhase.morning) or 1
 	self.fumbleUntil = 0
@@ -217,6 +223,7 @@ function Kitchen:endShiftNow()
 	-- rather than counted as walkouts: this is a testing exit, and it should
 	-- not quietly stain the stats it exists to let you look at.
 	self.orders = {}
+	self.chore = nil
 end
 
 function Kitchen:progress(): number
@@ -466,6 +473,12 @@ function Kitchen:award(order, grade: string)
 	})
 
 	self:removeOrder(order.id)
+	if grade ~= "Fail" then
+		local food = self.cleanup[if order.station == "Fryer" then "trash" else "dishes"]
+		food.count += 1
+		self.cleanup.toilet.count += 1
+		self:startDueChore()
+	end
 end
 
 -- ---------------------------------------------------------------- fryer ----
@@ -601,19 +614,28 @@ end
 
 -- ---------------------------------------------------------------- chores ---
 
-function Kitchen:spawnChore()
-	local chore = ChoreDefs.roll(self.bag.rng, self.loadout.tagCounts)
-	local t = now()
+-- Food cleanup has priority. A toilet visit due on the same sale stays
+-- pending until the first task clears or times out.
+function Kitchen:startDueChore()
+	if self.chore then return end
+	for _, id in ChoreDefs.Order do
+		local job = self.cleanup[id]
+		if job.count >= job.every then
+			job.count -= job.every
+			self:spawnChore(id, job.work)
+			return
+		end
+	end
+end
 
-	-- The requirement is settled HERE and sent with the chore, rather than the
-	-- client reading the base out of ChoreDefs. It is the number a power-up
-	-- will reduce, so it has to be the server's answer -- otherwise the client
-	-- decides how much work it feels like doing.
+function Kitchen:spawnChore(id: string, work: number)
+	local chore = ChoreDefs.get(id)
+	local t = now()
 	self.chore = {
 		id = chore.id,
 		startedAt = t,
 		expiresAt = t + chore.duration,
-		work = ChoreDefs.workFor(chore, self.loadout.choreReduction),
+		work = work,
 	}
 
 	self:emit({
@@ -637,10 +659,10 @@ function Kitchen:clearChore(startedAt: any)
 
 	local choreId = chore.id
 	self.chore = nil
-	self.nextChoreAt = t + choreGap(self.bag.rng)
 	self.stats.chores += 1
 
 	self:emit({ type = "choreCleared", choreId = choreId })
+	self:startDueChore()
 end
 
 -- ----------------------------------------------------------------- tick ----
@@ -658,7 +680,6 @@ function Kitchen:tick()
 		if t >= self.chore.expiresAt then
 			local choreId = self.chore.id
 			self.chore = nil
-			self.nextChoreAt = t + choreGap(self.bag.rng)
 
 			-- Halved, not reset. A missed five second window should hurt without
 			-- erasing a minute of clean work.
@@ -670,9 +691,8 @@ function Kitchen:tick()
 				comboBefore = before,
 				combo = self.combo,
 			})
+			self:startDueChore()
 		end
-	elseif t >= self.nextChoreAt then
-		self:spawnChore()
 	end
 
 	-- Anything left on the grill burns. Unlike the fryer this cannot be left
@@ -754,11 +774,8 @@ function Kitchen:tick()
 	-- gone. Anyone already at the counter now gets their full patience to be
 	-- served, exactly like any other customer.
 	--
-	-- This cannot run long: patience ticks down through overtime the same as
-	-- ever and the walk-out loop above removes them when it expires, so the
-	-- most this can add is one order's patience, and only if the player stops
-	-- serving entirely.
-	if t >= self.shiftEndsAt and #self.orders == 0 then
+	-- The final sale can trigger cleanup, including a second task.
+	if t >= self.shiftEndsAt and #self.orders == 0 and not self.chore then
 		self.state = "Results"
 		self.orders = {}
 		self.activeOrderId = nil

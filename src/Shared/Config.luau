@@ -7,7 +7,7 @@ local Config = {}
 -- Bumped by hand whenever something changes that you need to SEE change.
 -- Shown in the corner of the loading screen, so one glance confirms Studio is
 -- actually running the current files rather than a stale synced copy.
-Config.BUILD = "chorework-60"
+Config.BUILD = "service-chores-1"
 
 -- ---------------------------------------------------------------- shift ----
 -- One shift is one day: morning, afternoon and night, thirty seconds each.
@@ -51,11 +51,6 @@ Config.SPAWN_INTERVAL = {
 -- Grade boundaries as a fraction of the customer's remaining patience.
 -- These are also the colour stops on the patience bar, deliberately: the bar
 -- is the grade meter, so serving while it is green is a Perfect.
--- Chores interrupt on their own schedule during service. The gap is randomised
--- inside this range so they never become something you can plan around.
--- Halved along with the shift length, so a ninety second day still gets
--- roughly one interruption per phase rather than one per shift.
-Config.CHORE_GAP = { 9, 17 }
 
 -- What failing one costs. Halving is deliberate: a full reset for missing a
 -- five second window would make chores the whole game, and a flat -1 would
