@@ -206,16 +206,12 @@ function Themes.build(frame: CFrame, id: string, index: number)
 			disc("Corner",CFrame.new(x,2,-53.75),1.52,4,ORANGE)
 			disc("CornerCap",CFrame.new(x,3.84,-53.75),1.58,0.3,chrome)
 		end
-		-- Two patties, flowing cheese and a smooth brioche crown.
+		-- Two patties, smooth cheese layers and a smooth brioche crown.
 		disc("BaseBun",CFrame.new(0,13.1,-56),9.2,1,BUN)
 		for layer = 0,1 do
 			local y = 14.05 + layer*1.55
 			disc("Patty",CFrame.new(0,y,-56),9.5,1.08,Color3.fromRGB(104,47,30))
 			disc("Cheddar",CFrame.new(0,y+0.63,-56),9.85,0.38,GOLD)
-			for i = -1,1 do
-				local x = i*3.15 + layer*0.38
-				oval("Melt",CFrame.new(x,y+0.36,-56+math.sqrt(23-x*x)),v(1.2,1.06,0.48),GOLD)
-			end
 		end
 		disc("Sauce",CFrame.new(0,14.94,-56),9.1,0.22,Color3.fromRGB(205,44,29))
 		oval("Brioche",CFrame.new(0,16.45,-56),v(9.6,4.5,9.6),BUN)
