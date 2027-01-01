@@ -221,28 +221,22 @@ function Scene.lockCamera()
 	end)
 end
 
--- Park the character out of the way so it cannot wander off the baseplate and
--- trigger respawns behind our fixed camera.
-function Scene.parkCharacter()
-	local player = Players.LocalPlayer
-
-	local function park(character: Model)
-		local root = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
-		if root then
-			root.Anchored = true
-		end
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.WalkSpeed = 0
-			humanoid.JumpPower = 0
-			humanoid.JumpHeight = 0
-		end
+function Scene.explore()
+	RunService:UnbindFromRenderStep("AFC_Camera")
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.FieldOfView = 70
+		camera.CameraType = Enum.CameraType.Custom
+		local character = Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then camera.CameraSubject = humanoid end
 	end
-
-	if player.Character then
-		park(player.Character)
-	end
-	player.CharacterAdded:Connect(park)
+	Lighting.Ambient = Color3.fromRGB(178, 180, 211)
+	Lighting.OutdoorAmbient = Color3.fromRGB(185, 188, 213)
+	Lighting.Brightness = 2.4
+	Lighting.ClockTime = 13
+	Lighting.FogEnd = 520
+	Lighting.FogColor = Color3.fromRGB(19, 23, 63)
 end
 
 function Scene.applyLighting()

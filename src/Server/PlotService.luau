@@ -1,0 +1,128 @@
+--!strict
+-- The plaza is shared. A plot is a session assignment, never a saved unlock.
+local Plaza = require(script.Parent.Plaza)
+local Restaurant = require(script.Parent.Restaurant)
+
+local PlotService = {}
+local plots: { [number]: { model: Model, counter: BasePart, label: TextLabel } } = {}
+local assigned: { [Player]: number } = {}
+local cooking: { [Player]: boolean } = {}
+local connections: { [Player]: RBXScriptConnection } = {}
+local waiting: { Player } = {}
+
+function PlotService.build()
+	local world = Plaza.build()
+	for i = 1, 5 do
+		local plot = Restaurant.build(world, i, Plaza.plotFrame(i))
+		plot.label.Text = string.format("%02d  •  AVAILABLE", i)
+		plot.counter:SetAttribute("PlotIndex", i)
+		plot.counter:AddTag("AFC_Counter")
+		plots[i] = plot
+	end
+end
+
+local function position(player: Player, character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	if not root or player.Character ~= character or not connections[player] then
+		return
+	end
+	local index = assigned[player]
+	local frame = Plaza.plotFrame(index or 1)
+	local atCounter = cooking[player] == true
+	local z = if atCounter then -59 else (if index then -25 else -16)
+	character:PivotTo(frame * CFrame.new(0, if atCounter then 3 else 4, z)
+		* CFrame.Angles(0, if atCounter then math.pi else 0, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.Anchored = atCounter
+end
+
+-- CharacterAdded can run before Roblox has placed the rig at its spawn.
+-- Wait for placement so the default spawn cannot override the plot position.
+local function spawnAtPlot(player: Player, character: Model)
+	local deadline = os.clock() + 10
+	repeat
+		task.wait()
+		if player.Character ~= character or os.clock() > deadline then return end
+	until character:IsDescendantOf(workspace)
+	position(player, character)
+end
+
+local function claim(player: Player, index: number)
+	assigned[player] = index
+	local plot = plots[index]
+	plot.model:SetAttribute("OwnerUserId", player.UserId)
+	plot.label.Text = string.format("%02d  •  %s", index, player.DisplayName)
+	player:SetAttribute("PlotIndex", index)
+	if player.Character then
+		task.spawn(spawnAtPlot, player, player.Character)
+	end
+end
+
+function PlotService.join(player: Player)
+	connections[player] = player.CharacterAdded:Connect(function(character)
+		spawnAtPlot(player, character)
+	end)
+	for i, plot in plots do
+		if plot.model:GetAttribute("OwnerUserId") == nil then
+			claim(player, i)
+			return
+		end
+	end
+	-- A place configured for more than five players can still admit visitors.
+	table.insert(waiting, player)
+	if player.Character then
+		task.spawn(spawnAtPlot, player, player.Character)
+	end
+end
+
+function PlotService.remove(player: Player)
+	if connections[player] then
+		connections[player]:Disconnect()
+		connections[player] = nil
+	end
+	cooking[player] = nil
+	local index = assigned[player]
+	if not index then
+		local slot = table.find(waiting, player)
+		if slot then table.remove(waiting, slot) end
+		return
+	end
+	assigned[player] = nil
+	local plot = plots[index]
+	plot.model:SetAttribute("OwnerUserId", nil)
+	plot.label.Text = string.format("%02d  •  AVAILABLE", index)
+	local nextPlayer = table.remove(waiting, 1)
+	if nextPlayer then claim(nextPlayer, index) end
+end
+
+function PlotService.atCounter(player: Player): boolean
+	return cooking[player] == true
+end
+
+function PlotService.enter(player: Player): boolean
+	local index = assigned[player]
+	local character = player.Character
+	if not index or not character or cooking[player] then return false end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then return false end
+	local offset = Plaza.plotFrame(index):PointToObjectSpace(root.Position)
+	if offset.Z < -55 or (root.Position - plots[index].counter.Position).Magnitude > 11 then
+		return false
+	end
+	cooking[player] = true
+	position(player, character)
+	return true
+end
+
+function PlotService.leave(player: Player)
+	cooking[player] = nil
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if character and root and root:IsA("BasePart") then
+		character:PivotTo(Plaza.plotFrame(assigned[player]) * CFrame.new(0, 4, -48))
+		root.Anchored = false
+	end
+end
+
+return PlotService

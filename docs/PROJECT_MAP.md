@@ -1,0 +1,88 @@
+# Alien Food Court project map
+
+Verified 2027-01-01 against main at `1ac75ee` plus uncommitted orbital plaza prototype and multiplayer tests. Config.BUILD still reads `chorework-60`. Rojo 7.7.0 build and all 201 assertions passed in Studio using a temporary copy of the startup suite. A temporary single-client Studio harness passed 12 checks covering assignment, spawn, walking, access, prompt, shift, results and exit. It used debug endShift to reach Results. Concurrent clients, mobile and live saves remain unverified.
+
+## Runtime layout
+
+Paths below are relative to src, with .luau omitted. Main scripts are entry points. Other Luau files are required modules. The three mappings come from ../default.project.json.
+
+```text
+StarterPlayer.StarterPlayerScripts.Client -> PlayerScripts
+  Main.client -> PlayerGui, local Workspace.AFC_Scene, camera and sound
+       | StationAction, StartShift             ^ ShiftUpdate
+       v                                       |
+ReplicatedStorage.Remotes   +   Shared definitions   +   CustomerRigs
+       |                                       ^
+ServerScriptService.Server                     |
+  Main.server -> ShiftService -> PlotService -> Plaza, Restaurant -> Workspace.OrbitalPlaza
+                    +---------> per-player Kitchen -> OrderService, ScoreService
+                    |              |
+                    |              +-- snapshot with ordered feedback
+                    v
+                 DataService -> AFC_Profiles_v1
+```
+
+### Shared world and counter access
+
+Server/ShiftService.start builds Server/PlotService before registering players. Server/Plaza builds the shared station at Y=100. Plaza.plotFrame rotates five local frames around the central planet. Server/Restaurant builds a starter burger stall per plot at local Z=-55 and puts seating along the sides. Space around X=±23, Z=-56 is reserved for future stalls. The concept images under docs/orbital-concepts are design references only.
+
+PlotService assigns a free plot on join, updates the owner sign and PlotIndex attribute and places the character near the numbered entrance after spawn. Assignments are transient. Disconnecting releases the plot to the first waiting visitor. This does not change the Roblox experience's player limit. Only one stall per plot is functional.
+
+Client/Main.client attaches a local ProximityPrompt to the owned AFC_Counter tag. StationAction enterCounter has no target ID. The server resolves ownership and checks Idle state, living character, approach side and distance. It anchors the owner behind the counter. ShiftUpdate.atCounter switches input, lighting, HUD and camera to the private cooking set at Y=500. Other players can see the avatar in the booth. Orders and customer visuals remain private. StationAction leaveCounter only works in Idle. Continue from Results first. Returning restores walking and the normal camera. No new persistent fields.
+
+### Join and presentation
+
+1. Server/Main.server requires Shared/Config, Server/CustomerRigs, DataService and ShiftService. Requiring Shared/Remotes creates the RemoteEvents on the server and waits for them on the client. Main runs Tests/RunAll when DEBUG_LOGGING is enabled, starts DataService, starts the asynchronous rig build and starts ShiftService. The test result is printed, not enforced as a startup gate.
+2. DataService handles existing and joining players. GetAsync reads `p_<UserId>`, fills missing defaults and handles retired upgrade refunds. New profiles start on day 1 with burger and three menu slots. Failed access/load uses temporary defaults with saving disabled. Look for PROGRESS NOT SAVING. ShiftService independently creates a solo Kitchen and can send an initial snapshot (a copy of current game state) before profile data arrives.
+3. DataService.onLoaded triggers protected offline settlement and a fresh push even if settlement errors. ShiftService checks UTC daily rollover when preparing profile state. Shared/OfflineDefs uses Config and ShopDefs, recent earnings and elapsed time since lastSeen. Eligible earnings accumulate in pendingOffline until claimed. The configured cap is eight hours.
+4. Client/Main.client wires Scene, FoodStack, Audio, Customers, UI, SettingsUI, ShopUI and DraftUI. UI constructs PlayerGui.AlienFoodCourt, including service controls, daily and offline panels. The client subscribes before requesting sync. Loading waits for rig availability, polls Ready with a timeout and attempts mesh/texture preload. This is independent of profile readiness.
+5. Server/CustomerRigs uses CatalogSource and Shared/AvatarPool for avatar assets. MarketplaceService checks asset metadata. Client/Customers clones replicated rigs or falls back to procedural visuals. Alien, Face and NpcAnimator support appearance and motion. Scene controls the local set and camera. FoodStack renders the plate. Audio uses Shared/SoundDefs. No mapped Workspace, StarterGui or ServerStorage assets. Studio-only additions, published settings and asset permissions remain unknown.
+
+### Communication and client state
+
+Shared/Remotes and Server/ShiftService are the contract. The comment about StartShift having no payload is stale.
+
+| Event | Direction | Contents and handling |
+|---|---|---|
+| StartShift | Client to server | Requires a loaded profile, counter session and action budget. Optional array of dish IDs. Idle validates unlocks, deduplicates, caps and falls back to owned dishes. Results closes to Idle. Service does not restart. |
+| StationAction | Client to server | Table with action. sync, select(slot), selectOrder(orderId), ingredient(key), scrap, serve, searStart, searEnd, chore. Server checks the envelope and budgets 20 actions per second per player. Individual guards vary. |
+| StationAction | Client to server | buy(kind, id), settings(values), claimDaily(index), collectOffline. Debug actions endShift, skipShift(count), grantBoost(effect, seconds), away(hours). offlineStatus uses the logging flag. |
+| ShiftUpdate | Server to owning client | Kitchen state, orders, plate, times, chore, score, results, conditions, optional profile view and events. Immediate action responses plus nominal 10 Hz during Service and Results. Idle relies on explicit pushes and roughly one per second while boosted. |
+
+Main.client handles events against the previous snapshot before swapping it, so the departing plate can animate correctly. It applies saved settings and updates visible panels, HUD, customers and stack. RenderStepped handles local timers and motion. Client/Settings.changed is a local BindableEvent for settings consumers including Audio and SettingsUI. No RemoteFunction, BindableFunction, MemoryStore, pass, developer product, receipt, badge or analytics implementation found in the mapped code.
+
+## One day
+
+1. **Draft.** E opens DraftUI. Confirmation sends StartShift. ShiftService.loadoutFor combines unlocks, upgrades, boosts, weather and prior menus. Shared/HypeDefs uses Config, phase and dish tags to adjust arrival rate. The server records the chosen menu at start. Purchased patience and duration change play conditions. Earnings bonuses multiply cash only.
+2. **Arrivals.** Kitchen.tick uses server time. Morning, afternoon and night change hype. The spawn gap is the difficulty interval divided by hype with a lower bound on the divisor. Queue capacity is the smaller of loadout slots and a 2/3/4 progression. OrderService draws a shuffled menu bag, avoiding immediate repeats at bag boundaries when possible. Shared/DishDefs defines 15 dishes including the starter. Required components always appear and each optional component has a 55% roll. The ticket exists before the client depicts the customer.
+3. **Assembly.** Select 1–4 or click a ticket. Follow the displayed sequence using QWERT/ASDFG. Switching tickets drops partial assembly. X scraps. Wrong keys currently reject with a 0.45 s lockout. For a burger with cheese alone as an extra, Q A S W builds bottom bun, patty, cheese and top bun. Space asks Kitchen.serve to check the build.
+4. **Cooking.** Fries require prep then Space to start their own timer. Reselect and press Space when ready. Early collection while cooking does nothing, burnt collection fails. Grill dishes use a timed hold and release after prep, then Space. ScoreService takes the worse of cooking and patience grades where applicable. Patience fraction drives ordinary grading, despite timing fields in DishDefs.
+5. **Interruptions.** Shared/ChoreDefs supplies weighted chores and work amounts. Client/UI tracks throws or scrubbing. Kitchen handles deadlines, clears, stats and a missed chore's combo penalty. Expired customers leave the queue.
+6. **Reward example.** At five seconds of a base 15-second ticket, two thirds of patience remains, above the 55% Perfect cutoff. With no prior combo, 45 × 1.5 rounds to 68 points. Kitchen.award applies the prior multiplier, updates combo to 1, banks any flat tip, emits graded and removes the ticket. Perfect and Good advance combo, Sloppy preserves it and Fail resets it.
+7. **Settlement.** At 90 base seconds arrivals stop. Existing tickets can still be served or expire. The shared ShiftService tick detects Service changing to Results and calls settleShift once. Cash is rounded total score × cash multiplier × 0.25, then flat tips are added. If 68 is the entire score with no modifiers, this pays 17 cash. The server updates shifts, served count, best score, day, recent earnings and daily progress, clears day conditions and requests a save. E closes Results. No mid-shift resume path found.
+8. **Between days.** Shared/DailyDefs uses Config for UTC goals and individual prize rolls. Claims award cash or boosts. Online boost time also runs between shifts. Shift bonuses are sampled at start. ShopUI requests purchases while Idle. ShiftService checks ShopDefs prices, balance, ownership and levels, mutates the profile and calls save. Settings changes use the profile update path.
+
+### Persistence
+
+Server/DataService.update marks changes dirty. A 60-second presence loop refreshes lastSeen in memory. Dirty profiles autosave every 120 seconds. Writes stamp lastSeen and use UpdateAsync with retry handling. PlayerRemoving saves and releases the profile. BindToClose attempts parallel saves. Temporary profiles skip writes. A successful in-memory reward alone does not prove a durable save.
+
+## Risks and unfinished work
+
+- **Release controls.** Shared/Config enables DEBUG_COMMANDS and DEBUG_LOGGING. ShiftService checks the former without a Studio restriction for the four mutating commands. Client/Main.client also binds Backspace separately. A deployed copy could grant real progress through testing tools.
+- **Persistence and responsiveness.** DataService.save returns the local record without merging the previous value despite its comment. No session lock found. Overlapping sessions risk stale writes. ShiftService waits for saves inside its shared tick, so delays can affect other players. Even rejected purchases with valid string fields reach save.
+- **Input.** UI builds ingredient taps with Activated. Only Main.client keyboard begin/end sends searStart and searEnd. Touch-only grill completion appears blocked. UI reads cookState before its local declaration around lines 1938–1953, so fryer button labels fall back to SERVE. Verify on device.
+- **Shop.** ShopDefs sells Counter Space twice, from three to five slots. Both Config.MAX_ORDER_SLOTS and the MAX_ACTIVE_ORDERS curve stop at four. The second level costs 5,000 for no extra capacity. Account for existing owners before changing it.
+- **Validation.** Kitchen.clearChore accepts a completion signal without verifying gesture effort or checking expiry at receipt. Server tick checks expiry separately.
+- **Future work.** Rebirth has a counter and hype input. No reset action found. PLAN-flyers.md describes future flyers. README mentions check-ins, achievements, pets and co-op. No corresponding playable paths found. No explicit TODO/FIXME markers found in src. Guard against drift between duplicated client prompts and server state checks. The older README touch claim and some module comments need the qualifications above.
+
+## Verification in Studio
+
+Follow [AGENTS.md](../AGENTS.md) for build and sync. Use a separate test experience for real writes.
+
+1. Play with DEBUG_LOGGING enabled. Look for `[tests] all ... assertions passed` and server/client ready in Output. Server/Tests/RunAll invokes ChoreTests, DailyTests, HypeTests, OfflineTests, ShopTests and MultiplayerTests through Runner. MultiplayerTests uses eight simulated players, detached restaurant models and two kitchens to check counter access, ticket and event isolation, and plot reassignment. It bypasses ShiftService, real spawning, replication and network timing. Keep the two-client check below.
+2. Check loading clears at the numbered plot. Walk to your counter, use Open kitchen, check day and cash and verify settings panels block E. Draft burger. Serve the actual ticket quickly. Check grade, combo, plate reset and customer departure. Try a wrong key, scrap, switch and let a ticket expire. Complete one chore by gesture and miss another.
+3. Leave a last ticket open at zero. Check arrivals stop, finish the ticket and verify one payout, one day increment and daily progress. Continue, buy an affordable dish and rejoin. Verify balance, unlock, settings and day. In an API-disabled test verify the temporary warning instead.
+4. With fries and steak unlocked, test fries Q W then Space, reselect after ready and collect. Repeat through burn. Compare action label and readout. For steak use Q then hold W to the target, release and serve. Repeat in touch emulation without a keyboard. Record the known input gaps.
+5. Use Return to Plaza between shifts and verify camera, movement and re-entry. In a two-client Studio session check distinct owner signs, no interaction prompt at another owner's counter, independent shifts and release on disconnect. Watch the second player's timer and arrivals while the first settles. For offline testing use a saved positive shift, leave and return after an eligible gap, collect once and rejoin to check for duplicate credit.
+
+No additional place export is needed to follow the mapped loop. To audit unmapped content, compare a Studio Explorer export or a sanitized .rbxlx from the intended place with these mappings. Git ignores place files.

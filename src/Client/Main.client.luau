@@ -6,6 +6,7 @@
 -- draws whatever the server last told it.
 
 local ContentProvider = game:GetService("ContentProvider")
+local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,10 +64,9 @@ local refs
 
 -- ----------------------------------------------------------------- scene ---
 
-Scene.applyLighting()
+Scene.explore()
 local scene = Scene.build()
-Scene.lockCamera()
-Scene.parkCharacter()
+local atCounter = false
 
 FoodStack.init(scene)
 Audio.init()
@@ -76,6 +76,35 @@ Audio.init()
 local function sendAction(payload)
 	Remotes.StationAction:FireServer(payload)
 end
+
+-- Only the local owner sees the prompt. The server independently resolves the
+-- plot and checks distance. Reattach when streamed geometry comes back.
+local prompt = Instance.new("ProximityPrompt")
+prompt.ActionText = "Open kitchen"
+prompt.RequiresLineOfSight = false
+prompt.MaxActivationDistance = 10
+prompt.Triggered:Connect(function()
+	if ready and not atCounter then sendAction({ action = "enterCounter" }) end
+end)
+
+local function refreshPrompt()
+	local index = player:GetAttribute("PlotIndex")
+	prompt.Enabled = ready and not atCounter
+	if index then
+		prompt.ObjectText = string.format("Your stall • %02d", index)
+		for _, part in CollectionService:GetTagged("AFC_Counter") do
+			if part:GetAttribute("PlotIndex") == index then
+				prompt.Parent = part
+				return
+			end
+		end
+	end
+	prompt.Parent = nil
+end
+
+player:GetAttributeChangedSignal("PlotIndex"):Connect(refreshPrompt)
+CollectionService:GetInstanceAddedSignal("AFC_Counter"):Connect(refreshPrompt)
+CollectionService:GetInstanceRemovedSignal("AFC_Counter"):Connect(refreshPrompt)
 
 local function onKey(key: string)
 	if not snapshot or snapshot.state ~= "Service" then
@@ -185,6 +214,9 @@ local function onStart()
 end
 
 refs = UI.build(playerGui, {
+	onLeaveCounter = function()
+		sendAction({ action = "leaveCounter" })
+	end,
 	onKey = onKey,
 	onServe = onServe,
 	onScrap = onScrap,
@@ -206,6 +238,7 @@ refs = UI.build(playerGui, {
 	end,
 })
 
+refs.screen.Enabled = false
 SettingsUI.build(playerGui)
 
 shop = ShopUI.build(playerGui, function(kind, id)
@@ -269,6 +302,9 @@ local function searKeyFor(snap): string?
 end
 
 local function handleInput(_actionName: string, inputState: Enum.UserInputState, input: InputObject)
+	if not atCounter then
+		return Enum.ContextActionResult.Pass
+	end
 	if UserInputService:GetFocusedTextBox() then
 		return Enum.ContextActionResult.Pass
 	end
@@ -517,10 +553,24 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 	end
 
 	snapshot = newSnapshot
+	if atCounter ~= newSnapshot.atCounter then
+		atCounter = newSnapshot.atCounter
+		refs.screen.Enabled = atCounter
+		refreshPrompt()
+		if atCounter then
+			Scene.applyLighting()
+			Scene.lockCamera()
+		else
+			ShopUI.setOpen(shop, false)
+			DraftUI.setOpen(draft, false)
+			Scene.explore()
+		end
+	end
 
 	if newSnapshot.profile then
 		Settings.apply(newSnapshot.profile.settings)
 	end
+	if not atCounter then return end
 
 	-- Panels are only redrawn while they are actually on screen.
 	--
@@ -547,6 +597,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 end)
 
 RunService.RenderStepped:Connect(function(dt)
+	if not atCounter then return end
 	UI.renderTimers(refs, snapshot)
 	Customers.update(dt, snapshot)
 end)
@@ -606,6 +657,7 @@ local function boot()
 	task.wait(0.35)
 
 	ready = true
+	refreshPrompt()
 	Loading.finish(loading)
 
 	-- Music from the menu onward, not just during a shift.

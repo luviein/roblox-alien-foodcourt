@@ -1,0 +1,96 @@
+--!strict
+-- Isolate module state and keep all test geometry outside the DataModel.
+local Runner = require(script.Parent.Runner)
+local server = script.Parent.Parent
+local Kitchen = require(server.Kitchen)
+
+local function exercise(t: any, folder: Folder)
+	local world = Instance.new("Model")
+	world.Parent = folder
+	local plazaModule = server.Plaza:Clone()
+	plazaModule.Parent = folder
+	local plaza = require(plazaModule)
+	plaza.build = function()
+		return world
+	end
+	server.Restaurant:Clone().Parent = folder
+	local serviceModule = server.PlotService:Clone()
+	serviceModule.Parent = folder
+	local plots = require(serviceModule)
+	plots.build()
+
+	local players: { any } = {}
+	for i = 1, 8 do
+		local added = Instance.new("BindableEvent")
+		added.Parent = folder
+		local player: any = {
+			UserId = i,
+			DisplayName = "Chef" .. i,
+			CharacterAdded = added.Event,
+			SetAttribute = function(self: any, key: string, value: number)
+				self[key] = value
+			end,
+		}
+		players[i] = player
+		plots.join(player)
+		t:equal("assignment " .. i, player.PlotIndex, if i <= 5 then i else nil)
+
+		-- Supply a rig after joining so no asynchronous spawn runs.
+		local rig = Instance.new("Model")
+		rig.Parent = folder
+		local root = Instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Parent = rig
+		rig.PrimaryPart = root
+		Instance.new("Humanoid").Parent = rig
+		player.Character = rig
+	end
+
+	local function approach(i: number, index: number)
+		players[i].Character:PivotTo(plaza.plotFrame(index) * CFrame.new(0, 4, -49))
+	end
+	local a, b = players[1], players[2]
+	approach(1, 2)
+	t:check("reject another stall", not plots.enter(a))
+	approach(6, 1)
+	t:check("reject visitor", not plots.enter(players[6]))
+	approach(1, 1)
+	approach(2, 2)
+	t:check("first owner enters", plots.enter(a))
+	t:check("second owner enters", plots.enter(b))
+	t:check("reject duplicate entry", not plots.enter(a))
+
+	local first, second = Kitchen.new({ a }), Kitchen.new({ b })
+	for _, kitchen in { first, second } do
+		kitchen:startShift({ menu = { "burger" }, seed = 42, shiftDuration = 60, orderPatience = 30 })
+		kitchen:spawnOrder()
+	end
+	first:removeOrder(1)
+	first:drainEvents()
+	t:equal("first ticket removed", #first.orders, 0)
+	t:equal("second ticket remains", #second.orders, 1)
+	t:equal("second events remain", #second:drainEvents(), 2)
+
+	plots.remove(players[7])
+	plots.remove(a)
+	t:check("departure clears cooking", not plots.atCounter(a))
+	t:equal("oldest visitor promoted", players[6].PlotIndex, 1)
+	t:equal("owner replicated attribute", (world :: any).Restaurant01:GetAttribute("OwnerUserId"), 6)
+	t:check("new owner enters", plots.enter(players[6]))
+	t:check("second owner still cooking", plots.atCounter(b) and b.Character.HumanoidRootPart.Anchored)
+	plots.leave(b)
+	t:check("release character", not b.Character.HumanoidRootPart.Anchored)
+	plots.remove(b)
+	t:equal("skip disconnected visitor", players[8].PlotIndex, 2)
+	plots.remove(players[8])
+	t:equal("empty stall released", (world :: any).Restaurant02:GetAttribute("OwnerUserId"), nil)
+end
+
+return function()
+	local t = Runner.new("multiplayer")
+	local folder = Instance.new("Folder")
+	local ok, err = pcall(exercise, t, folder)
+	folder:Destroy()
+	if not ok then error(err) end
+	return t
+end

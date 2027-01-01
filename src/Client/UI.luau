@@ -1568,6 +1568,22 @@ function UI.build(playerGui: Instance, callbacks): any
 
 	local overlay = buildOverlay(root, callbacks.onStart)
 	overlay.shop.Activated:Connect(callbacks.onOpenShop)
+	local leave = make("TextButton", {
+		Name = "ReturnToPlaza",
+		Position = UDim2.fromScale(0.96, 0.9),
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromScale(0.19, 0.065),
+		BackgroundColor3 = COLOR.panelHi,
+		Font = Enum.Font.GothamBold,
+		Text = "RETURN TO PLAZA",
+		TextScaled = true,
+		TextColor3 = COLOR.text,
+		ZIndex = 11,
+	}, overlay.frame)
+	corner(leave, 8)
+	make("UITextSizeConstraint", { MaxTextSize = 17 }, leave)
+	leave.Activated:Connect(callbacks.onLeaveCounter)
+	overlay.leave = leave
 
 	local dailyPanel
 	dailyPanel = buildDailyPanel(root, function(index)
@@ -1814,6 +1830,7 @@ function UI.render(refs, snapshot)
 	local state = snapshot.state
 
 	refs.overlay.frame.Visible = state ~= "Service"
+	refs.overlay.leave.Visible = state == "Idle"
 
 	if state == "Idle" then
 		refs.overlay.title.Text = "SECTOR 7 FOOD COURT"

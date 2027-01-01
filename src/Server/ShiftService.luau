@@ -12,6 +12,7 @@ local Remotes = require(Shared.Remotes)
 
 local DataService = require(script.Parent.DataService)
 local Kitchen = require(script.Parent.Kitchen)
+local PlotService = require(script.Parent.PlotService)
 local ShopDefs = require(Shared.ShopDefs)
 local HypeDefs = require(Shared.HypeDefs)
 local DishDefs = require(Shared.DishDefs)
@@ -211,6 +212,7 @@ local function pushSnapshot(player: Player)
 		return
 	end
 	local snapshot = kitchen:snapshot()
+	snapshot.atCounter = PlotService.atCounter(player)
 
 	-- The profile rides along so the HUD can show cash without another remote.
 	local profile = DataService.get(player)
@@ -271,10 +273,12 @@ local function onPlayerAdded(player: Player)
 	-- that has to change.
 	kitchens[player] = Kitchen.new({ player })
 	actionBudget[player] = { count = 0, windowStart = os.clock() }
+	PlotService.join(player)
 	pushSnapshot(player)
 end
 
 local function onPlayerRemoving(player: Player)
+	PlotService.remove(player)
 	kitchens[player] = nil
 	actionBudget[player] = nil
 	lastIdlePush[player] = nil
@@ -444,7 +448,7 @@ end
 
 local function onStartShift(player: Player, chosenMenu: any)
 	local kitchen = kitchens[player]
-	if not kitchen then
+	if not kitchen or not PlotService.atCounter(player) or not DataService.get(player) or not allowAction(player) then
 		return
 	end
 
@@ -484,6 +488,16 @@ local function onStationAction(player: Player, payload: any)
 		-- connected its handler, so the client asks once on boot.
 		pushSnapshot(player)
 		return
+	elseif action == "enterCounter" then
+		if kitchen.state == "Idle" and PlotService.enter(player) then
+			pushSnapshot(player)
+		end
+		return
+	elseif not PlotService.atCounter(player) and action ~= "settings" then
+		return
+	elseif action == "leaveCounter" then
+		if kitchen.state ~= "Idle" then return end
+		PlotService.leave(player)
 	elseif action == "ingredient" then
 		local key = payload.key
 		if typeof(key) ~= "string" or not VALID_KEYS[key] then
@@ -868,6 +882,7 @@ local function startTickLoop()
 end
 
 function ShiftService.start()
+	PlotService.build()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end

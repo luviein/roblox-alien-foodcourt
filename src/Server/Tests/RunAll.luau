@@ -12,6 +12,7 @@ local SUITES = {
 	require(script.Parent.HypeTests),
 	require(script.Parent.OfflineTests),
 	require(script.Parent.ShopTests),
+	require(script.Parent.MultiplayerTests),
 }
 
 return function(): boolean

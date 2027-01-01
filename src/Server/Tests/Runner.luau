@@ -2,12 +2,11 @@
 -- A very small test harness.
 --
 -- Deliberately not TestEZ: pulling that in needs Wally, a manifest and a
--- package folder, which is a lot of machinery around what this project
--- actually needs -- a few dozen assertions over the pure logic in Shared.
+-- package folder. Suites exercise shared logic and isolated server modules.
 --
 -- It runs inside Studio, in the real Luau runtime, so `Random`, `os.time`,
 -- `typeof` and `table.clone` are the genuine articles rather than stubs. What
--- it CANNOT reach is anything made of Instances: rendering, input, clicks,
+-- it CANNOT verify is the client experience: rendering, input, clicks,
 -- ZIndex. Most of the bugs this project has shipped were exactly that, so
 -- passing tests here are worth something but they are not a green light.
 
