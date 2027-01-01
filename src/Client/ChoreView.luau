@@ -1,9 +1,8 @@
 --!strict
 -- Close-up work surfaces. Coordinates are in a 1000 by 500 design space.
 local Input = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
+local Airlock = require(script.Parent.Airlock)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Config = require(Shared.Config)
 local ChoreDefs = require(Shared.ChoreDefs)
 
 local ChoreView = {}
@@ -134,46 +133,6 @@ local function washroom(scene: Frame, patches: { Patch }, stains: number)
 	end
 end
 
-local function airlock(scene: Frame)
-	local hatch = box(scene, 0.77, 0.5, 0.38, 0.92, gold, 0.17)
-	box(hatch, 0.5, 0.5, 0.94, 0.95, steel, 0.16)
-	local space = box(hatch, 0.5, 0.5, 0.84, 0.86, rgb(9, 13, 43), 0.15)
-	for i = 1, 23 do
-		dot(space, 0.09 + (i * 31 % 82) / 100, 0.08 + (i * 17 % 83) / 100, 0.008 + (i % 3) * 0.005, white)
-	end
-	local planet = box(space, 0.59, 0.4, 0.42, 0.34, rgb(153, 104, 243), 0.5)
-	box(planet, 0.5, 0.5, 1.55, 0.12, ice, 0.5).Rotation = -18
-	label(space, 0.5, 0.82, 0.74, 0.11, gold, "AIRLOCK")
-	for i = 1, 3 do
-		label(scene, 0.35 + 0.055 * i, 0.5, 0.052, 0.16, mint, ">")
-	end
-	local bag = box(scene, 0.23, 0.51, 0.25, 0.5, ink)
-	bag.BackgroundTransparency = 1
-	box(bag, 0.5, 0.13, 0.27, 0.24, steel, 0.16).Rotation = 22
-	box(bag, 0.5, 0.61, 0.94, 0.79, rgb(10, 17, 34), 0.42)
-	box(bag, 0.5, 0.56, 0.88, 0.77, steel, 0.42)
-	box(bag, 0.54, 0.58, 0.77, 0.71, rgb(36, 46, 82), 0.44)
-	box(bag, 0.5, 0.2, 0.32, 0.075, gold, 0.5)
-	box(bag, 0.23, 0.43, 0.06, 0.18, ice, 0.5).Rotation = 26
-	local tag = box(bag, 0.55, 0.56, 0.33, 0.33, gold, 0.1)
-	tag.Rotation = -12
-	label(tag, 0.5, 0.5, 0.6, 0.85, ink, "!")
-	return bag
-end
-
-local function eject(bag: Frame)
-	-- Keep the next bag available while this one recedes into space.
-	local flying = bag:Clone()
-	flying.Parent = bag.Parent
-	local tween = TweenService:Create(flying, TweenInfo.new(0.28, Enum.EasingStyle.Quad), {
-		Position = UDim2.fromScale(0.77, 0.5),
-		Rotation = 145,
-		Size = UDim2.fromScale(0, 0),
-	})
-	tween.Completed:Once(function() flying:Destroy() end)
-	tween:Play()
-end
-
 function ChoreView.build(parent: Instance, onClear: (number) -> ())
 	local shade = Instance.new("TextButton")
 	shade.Name = "Chore"
@@ -212,6 +171,8 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 	local prompt = label(panel, 0.5, 0.956, 0.9, 0.048, ice, "")
 	local patches: { Patch } = {}
 	local tool: Frame? = nil
+	local disposal: typeof(Airlock.build(board, 5))? = nil
+	local completedUntil = 0
 	local pointer: InputObject? = nil
 	local last = Vector2.zero
 	local lastTime = 0
@@ -222,9 +183,10 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 
 	local function stop()
 		pointer = nil
-		if tool then
-			tool.Visible = id == "trash" and not done
-			tool.Position = UDim2.fromScale(0.23, 0.51)
+		if disposal then
+			disposal.holding(false)
+		elseif tool then
+			tool.Visible = false
 		end
 	end
 
@@ -234,18 +196,31 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 			else ("%d%%"):format(math.floor(100 * did / need))
 		if done and stamp then
 			stop()
+			if disposal then completedUntil = os.clock() + 0.52 end
 			onClear(stamp)
 		end
 	end
 
 	local function render(chore)
-		shade.Visible = chore ~= nil
 		if not chore then
-			if stamp then stop() end
+			if not stamp then return end
+			stop()
 			stamp = nil
+			local remaining = completedUntil - os.clock()
+			if remaining > 0 then
+				shade.Active = false
+				task.delay(remaining, function()
+					if not stamp then shade.Visible = false end
+				end)
+			else
+				shade.Visible = false
+			end
 			return
 		end
+		shade.Active = true
+		shade.Visible = true
 		if stamp == chore.startedAt then return end
+		completedUntil = 0
 		stamp = chore.startedAt
 		id = chore.id
 		local def = ChoreDefs.get(id)
@@ -254,8 +229,23 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 		need, did = chore.work or ChoreDefs.workFor(def), 0
 		board:ClearAllChildren()
 		table.clear(patches)
-		if id == "trash" then
-			tool = airlock(board)
+		local trash = id == "trash"
+		disposal = nil
+		aspect.AspectRatio = if trash then 1000 / 600 else 1.56
+		limit.MaxSize = if trash then Vector2.new(1000, 600) else Vector2.new(936, 600)
+		board.ClipsDescendants = not trash
+		board.BackgroundTransparency = if trash then 1 else 0
+		board.Position = if trash then UDim2.fromScale(0, 0) else UDim2.fromScale(0.035, 0.19)
+		board.Size = if trash then UDim2.fromScale(1, 1) else UDim2.fromScale(0.93, 0.725)
+		title.Visible, count.Visible, prompt.Visible = not trash, not trash, not trash
+		track.ZIndex = 2
+		track.Position = UDim2.fromScale(0.5, if trash then 0.993 else 0.153)
+		track.Size = if trash then UDim2.fromScale(0.88, 0.006) else UDim2.fromScale(0.93, 0.018)
+		fill.BackgroundColor3 = if trash then ice else gold
+		if trash then
+			local scene = Airlock.build(board, need)
+			disposal = scene
+			tool = scene.bag
 		else
 			if id == "dishes" then
 				sink(board, patches, math.round(need))
@@ -320,7 +310,10 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 		if pointer or done or not stamp then return end
 		if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
 		local at = point(input)
-		if id == "trash" and distance(at, Vector2.new(0.23, 0.51)) > 0.155 then return end
+		if disposal then
+			if not disposal.canGrab(at) then return end
+			disposal.holding(true)
+		end
 		pointer = input
 		last, lastTime = at, os.clock()
 		if tool and id ~= "trash" then
@@ -337,16 +330,17 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 			return
 		end
 		local at = point(input)
-		tool.Position = UDim2.fromScale(at.X, at.Y)
-		if id == "trash" then
-			if at.X >= 0.23 + Config.CHORE_FLING_FRACTION and math.abs(at.Y - 0.5) < 0.4 then
-				eject(tool)
+		if disposal then
+			tool.Position = UDim2.fromScale(math.clamp(at.X, 0.12, 0.88), math.clamp(at.Y, 0.2, 0.8))
+			if disposal.inHatch(at) then
 				did += 1
+				disposal.deposit(did)
 				stop()
 				progress()
 			end
 			return
 		end
+		tool.Position = UDim2.fromScale(at.X, at.Y)
 		local now = os.clock()
 		if distance(last, at) * board.AbsoluteSize.X < 1 then return end
 		scrub(at, math.min(now - lastTime, 0.08))
@@ -356,7 +350,7 @@ function ChoreView.build(parent: Instance, onClear: (number) -> ())
 		if input == pointer then stop() end
 	end)
 	Input.WindowFocusReleased:Connect(stop)
-	return { frame = shade, fill = fill, render = render }
+	return { frame = shade, panel = panel, track = track, fill = fill, render = render }
 end
 
 return ChoreView

@@ -80,16 +80,17 @@ end
 -- Only the local owner sees the prompt. The server independently resolves the
 -- plot and checks distance. Reattach when streamed geometry comes back.
 local prompt = Instance.new("ProximityPrompt")
+local labOpen = false
 prompt.ActionText = "Open kitchen"
 prompt.RequiresLineOfSight = false
 prompt.MaxActivationDistance = 10
 prompt.Triggered:Connect(function()
-	if ready and not atCounter then sendAction({ action = "enterCounter" }) end
+	if ready and not atCounter and not labOpen then sendAction({ action = "enterCounter" }) end
 end)
 
 local function refreshPrompt()
 	local index = player:GetAttribute("PlotIndex")
-	prompt.Enabled = ready and not atCounter
+	prompt.Enabled = ready and not atCounter and not labOpen
 	if index then
 		prompt.ObjectText = string.format("Your stall • %02d", index)
 		for _, part in CollectionService:GetTagged("AFC_Counter") do
@@ -246,6 +247,13 @@ refs = UI.build(playerGui, {
 
 refs.screen.Enabled = false
 local settingsPanel = SettingsUI.build(playerGui)
+local lab = nil
+if RunService:IsStudio() and Config.DEBUG_COMMANDS then
+	lab = require(script.Parent.ChoreLab).build(playerGui, function(open: boolean)
+		labOpen = open
+		refreshPrompt()
+	end)
+end
 
 shop = ShopUI.build(playerGui, function(kind, id)
 	sendAction({ action = "buy", kind = kind, id = id })
@@ -605,6 +613,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 	end
 	if atCounter ~= newSnapshot.atCounter then
 		atCounter = newSnapshot.atCounter
+		if lab then lab.setAvailable(ready and not atCounter) end
 		refs.screen.Enabled = atCounter
 		refreshPrompt()
 		if atCounter then
@@ -707,6 +716,7 @@ local function boot()
 	task.wait(0.35)
 
 	ready = true
+	if lab then lab.setAvailable(not atCounter) end
 	refreshPrompt()
 	Loading.finish(loading)
 

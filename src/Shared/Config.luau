@@ -7,7 +7,7 @@ local Config = {}
 -- Bumped by hand whenever something changes that you need to SEE change.
 -- Shown in the corner of the loading screen, so one glance confirms Studio is
 -- actually running the current files rather than a stale synced copy.
-Config.BUILD = "service-chores-1"
+Config.BUILD = "airlock-lab-1"
 
 -- ---------------------------------------------------------------- shift ----
 -- One shift is one day: morning, afternoon and night, thirty seconds each.
@@ -56,11 +56,6 @@ Config.SPAWN_INTERVAL = {
 -- five second window would make chores the whole game, and a flat -1 would
 -- make them free once a streak is long.
 Config.CHORE_COMBO_PENALTY = 0.5
-
--- How far one THROW has to travel to count, as a fraction of the drag board
--- width. Far enough that a nervous twitch is not a throw, short enough that a
--- committed one lands first time.
-Config.CHORE_FLING_FRACTION = 0.40
 
 Config.GRADE_PATIENCE = {
 	perfect = 0.55,
