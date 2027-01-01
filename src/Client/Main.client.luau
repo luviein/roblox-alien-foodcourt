@@ -615,7 +615,6 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 	end
 
 	snapshot = newSnapshot
-	scene.preparing = snapshot.state == "Service" and snapshot.activeOrderId ~= nil
 	-- Core chat intercepts clicks on the leftmost order card.
 	if snapshot.atCounter and snapshot.state == "Service" then
 		if chatWasEnabled == nil then

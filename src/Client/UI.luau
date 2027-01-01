@@ -246,9 +246,9 @@ local function buildPlateReadout(parent: Instance)
 	local label = make("TextLabel", {
 		Name = "PlateReadout",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, 0.16),
+		Position = UDim2.fromScale(0.117, 0.54),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromScale(0.7, 0.1),
+		Size = UDim2.fromScale(0.214, 0.22),
 		Font = Enum.Font.GothamBold,
 		Text = "",
 		TextColor3 = COLOR.dim,
@@ -267,8 +267,8 @@ local function buildSearMeter(parent: Instance)
 		BackgroundColor3 = COLOR.bg,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.155),
-		Size = UDim2.fromScale(0.8, 0.1),
+		Position = UDim2.fromScale(0.117, 0.54),
+		Size = UDim2.fromScale(0.21, 0.22),
 		Visible = false,
 	}, parent)
 	corner(track, 6)
@@ -310,9 +310,9 @@ local function buildKeyGrid(parent: Instance, onKey: (string, InputObject) -> ()
 	local grid = make("Frame", {
 		Name = "KeyGrid",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, 0.3),
+		Position = UDim2.fromScale(0.513, 0.06),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromScale(0.9, 0.44),
+		Size = UDim2.fromScale(0.55, 0.88),
 	}, parent)
 
 	make("UIListLayout", {
@@ -408,14 +408,14 @@ local function buildActionBar(parent: Instance, onServe: () -> (), onScrap: () -
 	local bar = make("Frame", {
 		Name = "ActionBar",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, 0.97),
+		Position = UDim2.fromScale(0.895, 0.94),
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromScale(0.9, 0.17),
+		Size = UDim2.fromScale(0.18, 0.88),
 	}, parent)
 
 	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 10),
+		FillDirection = Enum.FillDirection.Vertical,
+		Padding = UDim.new(0.08, 0),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, bar)
@@ -427,7 +427,7 @@ local function buildActionBar(parent: Instance, onServe: () -> (), onScrap: () -
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			LayoutOrder = order,
-			Size = UDim2.fromScale(0.36, 1),
+			Size = UDim2.fromScale(1, 0.46),
 			Font = Enum.Font.GothamBold,
 			Text = text,
 			TextColor3 = COLOR.bg,
@@ -1221,7 +1221,7 @@ function UI.build(playerGui: Instance, callbacks): any
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.985),
-		Size = UDim2.fromScale(0.62, 0.36),
+		Size = UDim2.fromScale(0.91, 0.225),
 		Visible = false,
 	}, root)
 	corner(prep, 12)
@@ -1230,9 +1230,9 @@ function UI.build(playerGui: Instance, callbacks): any
 	local prepTitle = make("TextLabel", {
 		Name = "PrepTitle",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, 0.03),
+		Position = UDim2.fromScale(0.117, 0.21),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromScale(0.9, 0.11),
+		Size = UDim2.fromScale(0.214, 0.24),
 		Font = Enum.Font.GothamBold,
 		Text = "",
 		TextColor3 = COLOR.text,
