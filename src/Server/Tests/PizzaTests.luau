@@ -53,12 +53,19 @@ return function()
 	act("serve",nil)
 	t:equal("must slice",p.stage,"slice")
 	local centre = Vector2.new(0.5,0.5)
-	for i,axis in Rules.axes do
+	t:equal("short swipe",Rules.cut(centre,Vector2.new(1,0.5),{}),nil)
+	t:equal("missed centre",Rules.cut(Vector2.new(0,0.7),Vector2.new(1,0.7),{}),nil)
+	t:equal("release past edge",Rules.cut(Vector2.new(0,0.5),Vector2.new(1.3,0.5),{}),0)
+	t:equal("reverse duplicate",Rules.cut(Vector2.new(1,0.5),Vector2.new(0,0.5),{0}),nil)
+	t:equal("near duplicate",Rules.cut(Vector2.new(0,0.45),Vector2.new(1,0.55),{0}),nil)
+	for i,degrees in {12,72,132} do
+		local angle = math.rad(degrees)
+		local axis = Vector2.new(math.cos(angle),math.sin(angle))
 		for _=1,2 do
 			p.lastCut -= 1
 			act("cut",{from=centre-axis*0.45,to=centre+axis*0.45})
 		end
-		t:equal("distinct guide "..i,p.slices,i)
+		t:equal("distinct cut "..i,p.slices,i)
 	end
 	act("serve",nil)
 	act("serve",nil)

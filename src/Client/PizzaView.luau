@@ -87,12 +87,14 @@ function PizzaView.build(root, send, blocked)
 		dot.BackgroundTransparency = 0.35
 		cells[i] = dot
 	end
-	for i,v in Rules.axes do
-		local line = widget(board,"Frame","Guide",0.5,0.5,0.98,0.018,cyan,nil)
+	for i=1,3 do
+		local line = widget(board,"Frame","Cut",0.5,0.5,0.98,0.018,cyan,nil)
 		line.AnchorPoint = Vector2.new(0.5,0.5)
-		line.Rotation = math.deg(math.atan2(v.Y,v.X))
+		line.BackgroundColor3 = green
 		lines[i] = line
 	end
+	local preview = widget(board,"Frame","Swipe",0.5,0.5,0,0.015,cyan,nil)
+	preview.AnchorPoint, preview.Visible = Vector2.new(0.5,0.5),false
 	local cursor = widget(board,"Frame","Pointer",0.5,0.5,0.06,0.06,green,nil)
 	cursor.AnchorPoint, cursor.Visible = Vector2.new(0.5,0.5),false
 	local current: any = nil
@@ -127,6 +129,24 @@ function PizzaView.build(root, send, blocked)
 		return (Vector2.new(input.Position.X,input.Position.Y)-board.AbsolutePosition)/board.AbsoluteSize
 	end
 	local function sample(v)
+		if current.pizza.stage == "slice" then
+			local delta = v-start
+			local finish = v
+			if delta.Magnitude > 0 then
+				local offset = start-Vector2.new(0.5,0.5)
+				local along = offset:Dot(delta.Unit)
+				local limit = math.sqrt(math.max(0,0.25-offset:Dot(offset)+along*along))-along
+				finish = start+delta.Unit*math.clamp(limit,0,delta.Magnitude)
+			end
+			local mid = (start+finish)*0.5
+			preview.Position = scale(mid.X,mid.Y)
+			preview.Size = scale((finish-start).Magnitude,0.015)
+			preview.Rotation = math.deg(math.atan2(delta.Y,delta.X))
+			preview.BackgroundColor3 = if Rules.cut(start,v,current.pizza.cuts) then green else cyan
+			preview.Visible = true
+			cursor.Position,cursor.Visible = scale(finish.X,finish.Y),true
+			return
+		end
 		if not Rules.valid(v) then return end
 		cursor.Position,cursor.Visible = scale(v.X,v.Y),true
 		if current.pizza.stage ~= "sauce" or count >= Rules.target then return end
@@ -152,11 +172,11 @@ function PizzaView.build(root, send, blocked)
 	end)
 	Input.InputEnded:Connect(function(input)
 		if not pointer or (pointer ~= input and input.UserInputType ~= Enum.UserInputType.MouseButton1) then return end
-		pointer,cursor.Visible = nil,false
+		pointer,cursor.Visible,preview.Visible = nil,false,false
 		if current and current.pizza.stage == "slice" then
 			local finish = position(input)
-			if Rules.cut(start,finish) then act("cut",{from=start,to=finish})
-			else hint.Text = "Swipe from one end of a guide to the other" end
+			if Rules.cut(start,finish,current.pizza.cuts) then act("cut",{from=start,to=finish})
+			else hint.Text = "Cross the center at a new angle" end
 		end
 	end)
 
@@ -185,7 +205,7 @@ function PizzaView.build(root, send, blocked)
 		panel.Visible = active ~= nil
 		if not active or not current or active.createdAt ~= current.createdAt or active.id ~= current.id
 			or active.pizza.stage ~= current.pizza.stage then
-			pointer,cursor.Visible = nil,false
+			pointer,cursor.Visible,preview.Visible = nil,false,false
 			points,mask,count,retry = {},{},0,0
 			for _,dot in cells do dot.BackgroundColor3 = navy end
 			status.Text,meter.Size,meter.BackgroundColor3 = "0%",scale(0,0.032),cyan
@@ -210,8 +230,8 @@ function PizzaView.build(root, send, blocked)
 			elseif stage == "toppings" then {"Tray"} else {})
 		for _,dot in cells do dot.Visible = stage == "sauce" end
 		for i,line in lines do
-			line.Visible = stage == "slice"
-			line.BackgroundColor3 = if p.cuts[tostring(i)] then green else cyan
+			line.Visible = (stage == "slice" or stage == "boxed") and p.cuts[i] ~= nil
+			if line.Visible then line.Rotation = math.deg(p.cuts[i]) end
 		end
 		for key,b in choices do
 			b.Visible = stage == "toppings"
@@ -227,7 +247,7 @@ function PizzaView.build(root, send, blocked)
 		elseif stage == "baking" then hint.Text = "Baking • Go back to work on another order"
 		elseif stage == "ready" then action,hint.Text = "take","Take it out before it burns!"
 		elseif stage == "burnt" then action,hint.Text = "discard","Burnt • Discard this order"
-		elseif stage == "slice" then hint.Text = "Swipe along each blue line   •   "..p.slices.." / 3"
+		elseif stage == "slice" then hint.Text = "Drag across the center at three different angles   •   "..p.slices.." / 3"
 		else action,hint.Text = "serve","Boxed • Ready to serve" end
 		button.Visible = action ~= ""
 		button.Text = ({bake="Bake",take="Take out",discard="Discard",serve="Serve"})[action] or ""

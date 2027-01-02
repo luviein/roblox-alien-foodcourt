@@ -44,9 +44,9 @@ function Station.act(kitchen, payload, t: number)
 		p.stage = "slice"
 		p.lastCut = t
 	elseif p.stage == "slice" and op == "cut" then
-		local index = Pizza.cut(payload.from,payload.to)
-		if not index or p.cuts[tostring(index)] or t-p.lastCut < Pizza.minCut then return end
-		p.cuts[tostring(index)] = true
+		local angle = Pizza.cut(payload.from,payload.to,p.cuts)
+		if not angle or t-p.lastCut < Pizza.minCut then return end
+		table.insert(p.cuts,angle)
 		p.lastCut = t
 		p.slices += 1
 		if p.slices == 3 then p.stage = "boxed" end

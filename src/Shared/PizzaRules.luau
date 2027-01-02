@@ -41,17 +41,20 @@ function Pizza.covered(points: any): boolean
 	return count >= Pizza.target
 end
 
-Pizza.axes = {Vector2.new(0,1),Vector2.new(math.sqrt(3)/2,0.5),Vector2.new(math.sqrt(3)/2,-0.5)}
-function Pizza.cut(a: any, b: any): number?
-	if not Pizza.valid(a) or not Pizza.valid(b) then return nil end
-	for i,axis in Pizza.axes do
-		local pa,pb = (a-centre):Dot(axis),(b-centre):Dot(axis)
-		if pa*pb < 0 and math.min(math.abs(pa),math.abs(pb)) >= 0.30
-			and (a-centre-axis*pa).Magnitude < 0.14 and (b-centre-axis*pb).Magnitude < 0.14 then
-			return i
-		end
+-- A swipe defines a diameter. Allow the finger to travel beyond the rim.
+function Pizza.cut(a: any, b: any, cuts: {number}): number?
+	if typeof(a) ~= "Vector2" or typeof(b) ~= "Vector2" then return nil end
+	local first,last = a-centre,b-centre
+	if not (first.Magnitude <= 0.72 and last.Magnitude <= 4 and (b-a).Magnitude >= 0.60) then return nil end
+	local direction = (b-a).Unit
+	if first:Dot(direction) > -0.30 or last:Dot(direction) < 0.30 then return nil end
+	if math.abs(first.X*direction.Y-first.Y*direction.X) > 0.12 then return nil end
+	local angle = math.atan2(direction.Y,direction.X) % math.pi
+	for _,previous in cuts do
+		local gap = math.abs(angle-previous)
+		if math.min(gap,math.pi-gap) < math.rad(20) then return nil end
 	end
-	return nil
+	return angle
 end
 
 return Pizza
