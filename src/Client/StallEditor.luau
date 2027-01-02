@@ -13,21 +13,21 @@ local colors: { [string]: Color3 } = {
 	Free = cyan, Common = muted, Uncommon = rgb(92,242,169), Rare = rgb(91,183,255),
 	Epic = rgb(215,146,255), Legendary = rgb(255,206,77),
 }
-local function box(parent, key, x,y,w,h, color)
+local function box(parent: Instance, key: string, x: number,y: number,w: number,h: number, color: Color3)
 	local f = widget(parent,"Frame",key,x,y,w,h,color)
 	round(f,12)
 	local line = stroke(f)
 	line.Thickness = 1
 	return f
 end
-local function text(parent, key, x,y,w,h, value, size, color)
+local function text(parent: Instance, key: string, x: number,y: number,w: number,h: number, value: string, size: number, color: Color3)
 	local l = widget(parent,"TextLabel",key,x,y,w,h,ink,value)
 	l.TextColor3 = color
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.UITextSizeConstraint.MaxTextSize = size
 	return l
 end
-local function button(parent, key, x,y,w,h, value)
+local function button(parent: Instance, key: string, x: number,y: number,w: number,h: number, value: string)
 	local b = widget(parent,"TextButton",key,x,y,w,h,blue,value)
 	b.UITextSizeConstraint.MaxTextSize = 17
 	round(b,9)
@@ -74,7 +74,7 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		local right = button(stage,"Right",0.605,0.87,0.115,0.105,"›")
 		local rotate = text(stage,"Rotate",0.41,0.88,0.18,0.083,"Rotate",15,white)
 		rotate.TextXAlignment = Enum.TextXAlignment.Center
-		local expand = button(stage,"Expand",0.87,0.87,0.10,0.105,"⛶")
+		local expand = button(stage,"Expand",0.805,0.87,0.17,0.105,"Expand")
 		local nameBar = box(panel,"NameBar",0.214,0.774,0.451,0.081,ink)
 		text(nameBar,"Caption",0.026,0.19,0.22,0.62,"Stall name",16,white)
 		local field = widget(nameBar,"TextBox","StallName",0.255,0.12,0.72,0.76,blue,profile.stallName or "")
@@ -100,25 +100,34 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		local status = text(panel,"Status",0.215,0.883,0.395,0.096,"",15,muted)
 		status.TextWrapped = true
 
-		local draft: { [string]: string } = table.clone(profile.stallEquipped or {})
-		draft.theme = profile.stallTheme
+		local draft: { [string]: string } = { theme = "classic" }
+		for key, id in profile.stallEquipped or {} do
+			if Catalog.items[id] and Kit.available(id) then draft[key] = id end
+		end
+		if Catalog.items[profile.stallTheme] and Kit.available(profile.stallTheme) then draft.theme = profile.stallTheme end
 		local owned = profile.stallOwned or {}
 		local group, selected = "theme", draft.theme
 		local busy, enlarged, visiting = false, false, false
 		local angle = -0.24
 		local orient: any = nil
 		local number: any = nil
-		local tabs, cards = {}, {}
+		local tabs: { [string]: any } = {}
+		local cards: { [string]: any } = {}
 		local function updateName()
 			if not number then return end
 			local name = if field.Text == "" then field.PlaceholderText else field.Text
 			number.Text = string.format("%02d  •  %s",index,name)
 			number.Size = UDim2.fromScale(0.29,0.05)
 		end
+		local lastPreview = ""
 		local function show()
-			holder:ClearAllChildren()
 			local preview = table.clone(draft)
 			if selected ~= "" and Kit.available(selected) then preview[group] = selected end
+			local key = ""
+			for _, category in Catalog.groups do key ..= (preview[category.id] or "") .. "/" end
+			if lastPreview == key then return end
+			lastPreview = key
+			holder:ClearAllChildren()
 			local view, turn, sign = View.preview(holder,preview.theme,index,preview)
 			view.Size = UDim2.fromScale(1,1)
 			view.Position = UDim2.fromScale(0,0)
@@ -145,7 +154,7 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 			stage.Active = enlarged
 			stage.Position = if enlarged then UDim2.fromScale(0.016,0.15) else UDim2.fromScale(0.214,0.16)
 			stage.Size = if enlarged then UDim2.fromScale(0.968,0.72) else UDim2.fromScale(0.451,0.6)
-			expand.Text = if enlarged then "−" else "⛶"
+			expand.Text = if enlarged then "Shrink" else "Expand"
 		end)
 		field:GetPropertyChangedSignal("Text"):Connect(updateName)
 		local function refresh()
@@ -165,15 +174,16 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 					elseif item.cost == 0 or owned[id] then "Owned" else item.cost .. " c"
 				card.state.TextColor3 = if equipped then cyan else muted
 			end
-			local item = Catalog.items[if selected == "" then Catalog.rows[group][1].id else selected]
-			local available = Kit.available(selected)
-			local active = draft[group] == selected
 			if selected == "" then
 				detailName.Text, detailInfo.Text, equip.Text = "Default", "No accessory", "Select an item"
+				detailInfo.TextColor3 = muted
 				highlight(equip,false)
 				show()
 				return
 			end
+			local item = Catalog.items[selected]
+			local available = Kit.available(selected)
+			local active = draft[group] == selected
 			local price = if owned[selected] then 0 else item.cost
 			detailName.Text = item.name
 			detailInfo.TextColor3 = colors[item.rarity]
@@ -203,17 +213,20 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 			list:ClearAllChildren()
 			table.clear(cards)
 			list.CanvasPosition = Vector2.zero
-			selected = draft[key] or Catalog.rows[key][1].id
+			selected = draft[key] or ""
 			for i,item in Catalog.rows[key] do
 				local id = item.id
 				local b = button(list,id,0,0,0.45,0.4,"")
 				b.BackgroundColor3 = navy
 				local line = stroke(b)
-				if key == "theme" and Kit.available(id) then
-					local v = View.preview(b,id,index)
+				if Kit.available(id) then
+					local v = View.preview(b, if key == "theme" then id else draft.theme,index,
+						if key == "theme" then nil else {theme = draft.theme, [key] = id})
 					v.Size = UDim2.fromScale(0.97,0.54)
 				else
-					local badge = text(b,"Rarity",0.06,0.13,0.88,0.24,item.rarity,15,colors[item.rarity])
+					local badge = text(b,"Rarity",0.06,0.09,0.88,0.19,item.rarity,15,colors[item.rarity])
+					local price = text(b,"Price",0.08,0.315,0.84,0.18,item.cost .. " c",14,muted)
+					price.TextXAlignment = Enum.TextXAlignment.Center
 					badge.TextXAlignment = Enum.TextXAlignment.Center
 				end
 				local label = text(b,"Caption",0.04,0.57,0.92,0.20,item.name,16,white)
@@ -237,7 +250,7 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 			tab.Activated:Connect(function() choose(key) end)
 		end
 		equip.Activated:Connect(function()
-			if busy or not Kit.available(selected) then return end
+			if busy or selected == "" or not Kit.available(selected) then return end
 			if draft[group] == selected then
 				if group == "theme" then return end
 				draft[group] = nil

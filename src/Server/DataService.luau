@@ -253,6 +253,14 @@ end
 
 -- ------------------------------------------------------------------ load --
 
+function DataService.reconcileProfile(saved: any)
+	-- Preserve returning players' chosen theme, including the classic default.
+	local existingStall = type(saved) == "table" and saved.stallIntroduced == nil and type(saved.stallTheme) == "string"
+	local data = reconcile(saved or {}, DEFAULT)
+	if existingStall then data.stallIntroduced = true end
+	return data
+end
+
 local function loadProfile(player: Player): Profile
 	if not store then
 		-- No DataStore access at all: play with defaults, save nothing.
@@ -270,10 +278,7 @@ local function loadProfile(player: Player): Profile
 		return { data = deepCopy(DEFAULT), canSave = false, dirty = false }
 	end
 
-	-- nil simply means a new player.
-	local existingStall = type(saved) == "table" and saved.stallIntroduced == nil and type(saved.stallTheme) == "string"
-	local data = reconcile(saved or {}, DEFAULT)
-	if existingStall then data.stallIntroduced = true end
+	local data = DataService.reconcileProfile(saved)
 
 	-- Marked dirty when it pays out, so the refund is written back even if the
 	-- player quits before anything else changes.

@@ -1,8 +1,8 @@
 --!strict
--- Local models never enter Workspace. Only Confirm sends a theme ID.
+-- Shared preview rendering. Local models never enter Workspace.
 local Kit = require(game:GetService("ReplicatedStorage").Shared.StallKit)
 local rgb = Color3.fromRGB
-local navy, ink, white = rgb(12,23,53), rgb(6,12,32), rgb(239,247,255)
+local ink, white = rgb(6,12,32), rgb(239,247,255)
 local aqua, edge = rgb(58,239,243), rgb(94,134,202)
 
 local function widget(parent: Instance, class: string, name: string, x: number, y: number,

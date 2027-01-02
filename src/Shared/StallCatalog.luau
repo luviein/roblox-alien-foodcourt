@@ -9,7 +9,7 @@ Catalog.groups = {
 	{ id = "lights", name = "Lighting & Neon", icon = "☀" },
 	{ id = "material", name = "Counter Material", icon = "▱" },
 	{ id = "plants", name = "Plants & Furniture", icon = "♧" },
-	{ id = "effects", name = "Effects", icon = "✦" },
+	{ id = "effects", name = "Effects", icon = "★" },
 }
 export type Item = { id: string, group: string, name: string, cost: number, rarity: string }
 Catalog.items = {} :: { [string]: Item }
