@@ -6,9 +6,9 @@ local Catalog = require(Shared.StallCatalog)
 local View = require(script.Parent.StallView)
 local widget, round, stroke = View.widget, View.round, View.stroke
 local rgb = Color3.fromRGB
-local ink, navy, blue = rgb(8,16,38), rgb(16,30,62), rgb(36,57,95)
+local ink, navy, blue = rgb(14,22,43), rgb(20,32,56), rgb(37,54,85)
 local edge = rgb(80,114,170)
-local cyan, white, muted = rgb(67,233,239), rgb(241,248,255), rgb(173,196,229)
+local cyan, white, muted = rgb(57,234,239), rgb(241,248,255), rgb(173,196,229)
 local colors: { [string]: Color3 } = {
 	Free = cyan, Common = muted, Uncommon = rgb(92,242,169), Rare = rgb(91,183,255),
 	Epic = rgb(215,146,255), Legendary = rgb(255,206,77),
@@ -24,18 +24,26 @@ local function text(parent: Instance, key: string, x: number,y: number,w: number
 	local l = widget(parent,"TextLabel",key,x,y,w,h,ink,value)
 	l.TextColor3 = color
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.UITextSizeConstraint.MaxTextSize = size
+	l.UITextSizeConstraint.MaxTextSize = size + 2
 	return l
 end
 local function button(parent: Instance, key: string, x: number,y: number,w: number,h: number, value: string)
 	local b = widget(parent,"TextButton",key,x,y,w,h,blue,value)
-	b.UITextSizeConstraint.MaxTextSize = 17
-	round(b,9)
+	b.UITextSizeConstraint.MaxTextSize = 16
+	round(b,7)
+	if parent.Name ~= "Items" then stroke(b).Thickness = 1 end
 	return b
 end
 local function highlight(b, yes)
 	b.BackgroundColor3 = if yes then cyan else blue
 	b.TextColor3 = if yes then ink else white
+	b.UIStroke.Color = if yes then cyan else edge
+end
+
+local Controls = require(script.Parent.StallControls)
+local function position(item: GuiObject, x: number, y: number, width: number, height: number)
+	item.Position = UDim2.fromOffset(x,y)
+	item.Size = UDim2.fromOffset(width,height)
 end
 
 local Editor = {}
@@ -54,50 +62,95 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		local shade = widget(screen,"Frame","Editor",0,0,1,1,ink)
 		window = shade
 		shade.Active = true
-		shade.BackgroundTransparency = 0.33
+		shade.BackgroundTransparency = 0.56
 		changed(true)
-		local panel = box(shade,"Panel",0.5,0.52,0.94,0.89,navy)
+		local panel = box(shade,"Panel",0.5,0.5,1,1,navy)
 		panel.AnchorPoint = Vector2.new(0.5,0.5)
-		local limit = Instance.new("UISizeConstraint")
-		limit.MaxSize = Vector2.new(1400,865)
-		limit.Parent = panel
-		text(panel,"Heading",0.026,0.023,0.6,0.065,"Stall Customization",32,white)
-		text(panel,"Subtitle",0.026,0.095,0.6,0.038,"Style your diner and make it uniquely yours!",16,muted)
-		local credits = text(panel,"Balance",0.68,0.043,0.22,0.06,"",22,rgb(255,213,97))
-		credits.TextXAlignment = Enum.TextXAlignment.Right
-		local exit = button(panel,"Close",0.93,0.035,0.047,0.074,"×")
-		local stage = box(panel,"Stage",0.214,0.16,0.451,0.60,ink)
-		local stageLabel = text(stage,"Previewing",0.035,0.022,0.59,0.067,"",17,cyan)
-		local visitor = button(stage,"Visitor",0.64,0.014,0.34,0.092,"Visitor view")
-		local holder = widget(stage,"Frame","Holder",0.013,0.121,0.974,0.736,ink)
-		local left = button(stage,"Left",0.28,0.87,0.115,0.105,"‹")
-		local right = button(stage,"Right",0.605,0.87,0.115,0.105,"›")
-		local rotate = text(stage,"Rotate",0.41,0.88,0.18,0.083,"Rotate",15,white)
+		panel.Size = UDim2.fromOffset(1144,554)
+		panel.UIStroke.Thickness = 2
+		local scale = Instance.new("UIScale")
+		scale.Parent = panel
+		local function fitPanel()
+			local size = shade.AbsoluteSize
+			scale.Scale = math.max(0.1,math.min(size.X*0.956/1144,size.Y*0.955/554))
+		end
+		shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
+		fitPanel()
+		local function section(key: string,x: number,y: number,w: number,h: number,color: Color3)
+			local f = box(panel,key,0,0,1,1,color)
+			position(f,x,y,w,h)
+			return f
+		end
+		local function action(parent: Instance, key: string, x: number,y: number,w: number,h: number, caption: string)
+			local b = button(parent,key,0,0,1,1,caption)
+			position(b,x,y,w,h)
+			return b
+		end
+
+		local badge = section("Shop",20,16,50,44,blue)
+		local heading = text(panel,"Heading",0,0,1,1,"Stall Customization",28,white)
+		position(heading,87,11,263,32)
+		local subtitle = text(panel,"Subtitle",0,0,1,1,"Style your diner and make it uniquely yours!",13,muted)
+		position(subtitle,88,45,336,18)
+		local balance = section("Wallet",944,23,104,32,navy)
+		local credits = text(balance,"Balance",0.36,0.16,0.60,0.68,"",15,rgb(255,220,100))
+		Controls.header(panel,badge,balance)
+		local exit = action(panel,"Close",1081,22,41,33,"×")
+		exit.UITextSizeConstraint.MaxTextSize = 30
+		local stage = section("Stage",234,86,534,328,ink)
+		local stageLabel = text(stage,"Previewing",0.035,0.032,0.69,0.067,"",14,white)
+		stageLabel.RichText = true
+		local visitor = button(stage,"Visitor",0.966,0.025,0.244,0.086,"")
+		visitor.AnchorPoint = Vector2.new(1,0)
+		visitor.Size = UDim2.fromOffset(130,28)
+		Controls.eye(visitor)
+		local visitorLabel = text(visitor,"View",0.285,0.1,0.70,0.8,"Visitor View",13,white)
+		local holder = widget(stage,"Frame","Holder",0.013,0.132,0.974,0.727,ink)
+		local function stageButton(key: string, x: number)
+			local b = action(stage,key,0,0,36,28,"")
+			b.AnchorPoint = Vector2.new(0.5,0.5)
+			b.Position = UDim2.fromScale(x,0.924)
+			return b
+		end
+		Controls.arrow(stageButton("Left",0.33),-1)
+		Controls.arrow(stageButton("Right",0.67),1)
+		local left, right = stage.Left, stage.Right
+		local rotate = text(stage,"Rotate",0.41,0.88,0.18,0.083,"Rotate",13,white)
 		rotate.TextXAlignment = Enum.TextXAlignment.Center
-		local expand = button(stage,"Expand",0.805,0.87,0.17,0.105,"Expand")
-		local nameBar = box(panel,"NameBar",0.214,0.774,0.451,0.081,ink)
-		text(nameBar,"Caption",0.026,0.19,0.22,0.62,"Stall name",16,white)
-		local field = widget(nameBar,"TextBox","StallName",0.255,0.12,0.72,0.76,blue,profile.stallName or "")
+		local expand = stageButton("Expand",0.94)
+		local glyph = widget(expand,"Frame","Glyph",0,0,1,1,blue)
+		glyph.BackgroundTransparency = 1
+		Controls.expand(glyph,false)
+		local nameBar = section("NameBar",234,419,534,48,ink)
+		text(nameBar,"Caption",0.04,0.19,0.21,0.62,"Stall Name",15,white)
+		local field = widget(nameBar,"TextBox","StallName",0.262,0.145,0.718,0.67,blue,profile.stallName or "")
 		field.ClearTextOnFocus = false
 		field.PlaceholderText = game.Players.LocalPlayer.DisplayName
 		field.PlaceholderColor3 = muted
-		field.UITextSizeConstraint.MaxTextSize = 18
+		field.UITextSizeConstraint.MaxTextSize = 19
 		round(field,7)
-		local pane = box(panel,"Catalog",0.675,0.16,0.306,0.695,ink)
-		local title = text(pane,"Category",0.048,0.027,0.91,0.065,"",23,white)
-		local list = widget(pane,"ScrollingFrame","Items",0.035,0.11,0.93,0.628,ink)
-		list.ScrollBarThickness = 4
-		list.ScrollBarImageColor3 = cyan
+		Controls.pencil(nameBar)
+		local pane = section("Catalog",779,86,363,386,ink)
+		local title = text(pane,"Category",0.036,0.017,0.91,0.065,"",19,white)
+		local list = widget(pane,"ScrollingFrame","Items",0,0,1,1,ink)
+		position(list,10,38,343,230)
+		list.ScrollBarThickness = 1
+		list.ScrollBarImageTransparency = 0.85
 		list.CanvasSize = UDim2.new()
-		local detail = box(pane,"Detail",0.04,0.76,0.92,0.21,navy)
-		local detailName = text(detail,"Item",0.04,0.06,0.92,0.26,"",18,white)
-		local detailInfo = text(detail,"Status",0.04,0.36,0.92,0.19,"",15,muted)
-		local equip = button(detail,"Equip",0.037,0.6,0.926,0.34,"")
-		local reset = button(panel,"Reset",0.019,0.893,0.18,0.078,"Reset to Default")
-		local cancel = button(panel,"Cancel",0.623,0.893,0.126,0.078,"Cancel")
-		local confirm = button(panel,"Confirm",0.76,0.893,0.22,0.078,"Confirm Changes")
+		local detail = box(pane,"Detail",0.032,0.706,0.936,0.277,navy)
+		local detailName = text(detail,"Item",0.043,0.07,0.92,0.22,"",17,white)
+		local detailInfo = text(detail,"Status",0.043,0.31,0.92,0.17,"",13,muted)
+		local equip = action(detail,"Equip",14,57,311,38,"")
+		local reset = action(panel,"Reset",36,493,168,37,"       Reset to Default")
+		reset.UITextSizeConstraint.MaxTextSize = 15
+		Controls.reset(reset)
+		local cancel = action(panel,"Cancel",742,493,157,41,"Cancel")
+		local confirm = action(panel,"Confirm",911,493,212,41,"Confirm Changes")
 		highlight(confirm,true)
-		local status = text(panel,"Status",0.215,0.883,0.395,0.096,"",15,muted)
+		local info = text(panel,"Info",0,0,1,1,"ⓘ",16,muted)
+		position(info,250,502,20,20)
+		local status = text(panel,"Status",0,0,1,1,"",13,muted)
+		position(status,274,493,450,39)
 		status.TextWrapped = true
 
 		local draft: { [string]: string } = { theme = "classic" }
@@ -108,7 +161,7 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		local owned = profile.stallOwned or {}
 		local group, selected = "theme", draft.theme
 		local busy, enlarged, visiting = false, false, false
-		local angle = -0.24
+		local angle = -0.13
 		local orient: any = nil
 		local number: any = nil
 		local tabs: { [string]: any } = {}
@@ -134,7 +187,7 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 			orient, number = turn, sign
 			updateName()
 			orient(angle,visiting)
-			stageLabel.Text = "Previewing  •  " .. Catalog.items[preview.theme].name
+			stageLabel.Text = 'Previewing  •  <font color="#39EAEF">' .. Catalog.items[preview.theme].name .. '</font>'
 		end
 		local function spin(delta: number)
 			angle += delta
@@ -144,17 +197,16 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		right.Activated:Connect(function() spin(math.pi/6) end)
 		visitor.Activated:Connect(function()
 			visiting = not visiting
-			visitor.Text = if visiting then "Studio view" else "Visitor view"
-			angle = if visiting then 0 else -0.24
+			visitorLabel.Text = if visiting then "Studio View" else "Visitor View"
+			angle = if visiting then 0 else -0.13
 			spin(0)
 		end)
 		expand.Activated:Connect(function()
 			enlarged = not enlarged
 			stage.ZIndex = if enlarged then 5 else 1
 			stage.Active = enlarged
-			stage.Position = if enlarged then UDim2.fromScale(0.016,0.15) else UDim2.fromScale(0.214,0.16)
-			stage.Size = if enlarged then UDim2.fromScale(0.968,0.72) else UDim2.fromScale(0.451,0.6)
-			expand.Text = if enlarged then "Shrink" else "Expand"
+			if enlarged then position(stage,18,86,1106,386) else position(stage,234,86,534,328) end
+			Controls.expand(glyph,enlarged)
 		end)
 		field:GetPropertyChangedSignal("Text"):Connect(updateName)
 		local function refresh()
@@ -191,25 +243,16 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 			equip.Text = if not available then "Coming soon" elseif active then (if group == "theme" then "✓ Equipped" else "Unequip")
 				elseif price > 0 then "Add for " .. price .. " c" else "Equip"
 			highlight(equip,available and not active)
+			if active then equip.BackgroundColor3 = rgb(60,79,114) end
 			if available and not active then status.Text = "Preview only • equip to include this item." end
 			if cost > profile.cash then status.Text = "You need " .. (cost - profile.cash) .. " more credits." end
 			show()
 		end
 
-		local function resizeList()
-			local h = math.max(75,math.floor(list.AbsoluteSize.Y*0.47))
-			for _,card in cards do
-				local row = math.floor(card.order/2)
-				card.button.Position = UDim2.new((card.order%2)*0.49+0.014,0,0,5+row*(h+8))
-				card.button.Size = UDim2.new(0.46,0,0,h)
-			end
-			list.CanvasSize = UDim2.fromOffset(0,5+math.ceil(#Catalog.rows[group]/2)*(h+8))
-		end
-		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeList)
 		local function choose(key: string)
 			if busy then return end
 			group = key
-			title.Text = tabs[key].Text:gsub("^%S+%s+","")
+			title.Text = tabs[key].Text
 			list:ClearAllChildren()
 			table.clear(cards)
 			list.CanvasPosition = Vector2.zero
@@ -217,6 +260,7 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 			for i,item in Catalog.rows[key] do
 				local id = item.id
 				local b = button(list,id,0,0,0.45,0.4,"")
+				position(b,5+169*((i-1)%2),5+115*math.floor((i-1)/2),159,106)
 				b.BackgroundColor3 = navy
 				local line = stroke(b)
 				if Kit.available(id) then
@@ -240,12 +284,12 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 					refresh()
 				end)
 			end
-			resizeList()
+			list.CanvasSize = UDim2.fromOffset(0,115*math.ceil(#Catalog.rows[key]/2))
 			refresh()
 		end
 		for i, category in Catalog.groups do
 			local key = category.id
-			local tab = button(panel,key,0.017,0.16+(i-1)*0.088,0.184,0.078,category.icon .. "   " .. category.name)
+			local tab = action(panel,key,20,89+(i-1)*45,201,37,category.name)
 			tabs[key] = tab
 			tab.Activated:Connect(function() choose(key) end)
 		end

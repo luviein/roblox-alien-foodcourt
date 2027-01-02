@@ -76,7 +76,7 @@ local function preview(card: GuiObject, id: string, index: number, selection: { 
 	floor.Parent = view
 	local function orient(angle: number, visitor: boolean)
 		local radius = if visitor then 34 else 39
-		local height = if visitor then 6 else 13
+		local height = if visitor then 6 else 12
 		camera.CFrame = CFrame.lookAt(Vector3.new(math.sin(angle)*radius,height,math.cos(angle)*radius),Vector3.new(0,9,0))
 		number.Visible = math.cos(angle) > 0.5
 		fit()
