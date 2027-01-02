@@ -50,15 +50,9 @@ function Controls.header(panel: Frame, badge: Frame, balance: Frame)
 	bar(balance,19,16,7,7,45,Color3.fromRGB(255,238,121))
 end
 
-function Controls.reset(parent: GuiObject)
-	for _, side in {-1,1} do
-		for i = 0,8 do
-			local angle = math.rad(20 + i*15)
-			bar(parent,27 + side*7*math.cos(angle),18 + side*7*math.sin(angle),3,2.5,math.deg(angle))
-		end
-		local x,y = 27 - side*6,18 + side*4
-		bar(parent,x,y,6,2)
-		bar(parent,x - side*2,y - side*2,2,6)
+function Controls.close(parent: GuiObject)
+	for _, angle in {-45,45} do
+		bar(parent,20.5,16.5,21,3.5,angle)
 	end
 end
 

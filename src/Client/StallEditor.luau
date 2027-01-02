@@ -93,10 +93,20 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		local subtitle = text(panel,"Subtitle",0,0,1,1,"Style your diner and make it uniquely yours!",13,muted)
 		position(subtitle,88,45,336,18)
 		local balance = section("Wallet",944,23,104,32,navy)
-		local credits = text(balance,"Balance",0.36,0.16,0.60,0.68,"",15,rgb(255,220,100))
-		Controls.header(panel,badge,balance)
-		local exit = action(panel,"Close",1081,22,41,33,"×")
-		exit.UITextSizeConstraint.MaxTextSize = 30
+		local amount = string.format("%d c",profile.cash)
+		local credits = text(balance,"Balance",0,0,1,1,amount,15,rgb(255,220,100))
+		credits.TextXAlignment = Enum.TextXAlignment.Center
+		local bounds = game:GetService("TextService"):GetTextSize(amount,17,credits.Font,Vector2.new(1000,32))
+		local width = math.min(64,bounds.X + 2)
+		local coin = widget(balance,"Frame","Coin",0,0,1,1,navy)
+		coin.BackgroundTransparency = 1
+		-- Center the 22px coin and the measured label together with a 7px gap.
+		local start = (104 - 22 - 7 - width)/2
+		position(coin,start - 8,0,38,32)
+		position(credits,start + 29,0,width,32)
+		Controls.header(panel,badge,coin)
+		local exit = action(panel,"Close",1081,22,41,33,"")
+		Controls.close(exit)
 		local stage = section("Stage",234,86,534,328,ink)
 		local stageLabel = text(stage,"Previewing",0.035,0.032,0.69,0.067,"",14,white)
 		stageLabel.RichText = true
@@ -141,9 +151,8 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		local detailName = text(detail,"Item",0.043,0.07,0.92,0.22,"",17,white)
 		local detailInfo = text(detail,"Status",0.043,0.31,0.92,0.17,"",13,muted)
 		local equip = action(detail,"Equip",14,57,311,38,"")
-		local reset = action(panel,"Reset",36,493,168,37,"       Reset to Default")
+		local reset = action(panel,"Reset",36,493,168,37,"Reset to Default")
 		reset.UITextSizeConstraint.MaxTextSize = 15
-		Controls.reset(reset)
 		local cancel = action(panel,"Cancel",742,493,157,41,"Cancel")
 		local confirm = action(panel,"Confirm",911,493,212,41,"Confirm Changes")
 		highlight(confirm,true)
@@ -211,7 +220,6 @@ function Editor.build(screen: ScreenGui, send: (any) -> (), changed: (boolean) -
 		field:GetPropertyChangedSignal("Text"):Connect(updateName)
 		local function refresh()
 			local cost = Catalog.cost(owned,draft)
-			credits.Text = string.format("%d c", profile.cash)
 			confirm.Text = if cost > 0 then "Buy & Apply  •  " .. cost .. " c" else "Confirm Changes"
 			highlight(confirm,profile.cash >= cost)
 			status.TextColor3 = muted
