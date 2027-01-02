@@ -35,6 +35,10 @@ local DEFAULT = {
 
 	cash = 0,
 	stallTheme = "classic",
+	stallIntroduced = false,
+	stallOwned = {},
+	stallEquipped = {},
+	stallName = "",
 	debtPaid = 0,
 
 	-- Dish ids the player can be given orders for. Everything else is locked.
@@ -267,7 +271,9 @@ local function loadProfile(player: Player): Profile
 	end
 
 	-- nil simply means a new player.
+	local existingStall = type(saved) == "table" and saved.stallIntroduced == nil and type(saved.stallTheme) == "string"
 	local data = reconcile(saved or {}, DEFAULT)
+	if existingStall then data.stallIntroduced = true end
 
 	-- Marked dirty when it pays out, so the refund is written back even if the
 	-- player quits before anything else changes.

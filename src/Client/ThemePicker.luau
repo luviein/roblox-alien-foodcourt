@@ -6,78 +6,11 @@ local rgb = Color3.fromRGB
 local navy, ink, white = rgb(12,23,53), rgb(6,12,32), rgb(239,247,255)
 local aqua, edge = rgb(58,239,243), rgb(94,134,202)
 
-local function widget(parent: Instance, class: string, name: string, x: number, y: number,
-	w: number, h: number, color: Color3, text: string?): any
-	local item: any = Instance.new(class)
-	item.Name = name
-	item.Position = UDim2.fromScale(x,y)
-	item.Size = UDim2.fromScale(w,h)
-	item.BackgroundColor3 = color
-	item.BorderSizePixel = 0
-	if text then
-		item.Text = text
-		item.Font = Enum.Font.GothamBold
-		item.TextScaled = true
-		item.TextColor3 = white
-		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = if name == "Heading" then 38 else 23
-		limit.Parent = item
-	end
-	if class == "TextLabel" then item.BackgroundTransparency = 1 end
-	item.Parent = parent
-	return item
-end
+local View = require(script.Parent.StallView)
+local widget, round, stroke, preview = View.widget, View.round, View.stroke, View.preview
+local Editor = require(script.Parent.StallEditor)
 
-local function round(item: GuiObject, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0,radius)
-	corner.Parent = item
-end
-
-local function stroke(item: GuiObject)
-	local line = Instance.new("UIStroke")
-	line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	line.Color = edge
-	line.Thickness = 2
-	line.Parent = item
-	return line
-end
-
-local function preview(card: GuiObject, id: string, index: number)
-	local view: ViewportFrame = widget(card,"ViewportFrame","Preview",0.008,0.016,0.984,0.77,rgb(28,45,89))
-	round(view,9)
-	view.Ambient = rgb(209,215,238)
-	view.LightColor = rgb(255,238,210)
-	view.LightDirection = Vector3.new(0.4,-0.7,-0.6)
-	-- SurfaceGuis do not draw inside a ViewportFrame. Project the stall number
-	-- onto the same fascia when the card changes size.
-	local number = widget(view,"TextLabel","Number",0,0,0.24,0.072,ink,string.format("%02d",index))
-	number.AnchorPoint = Vector2.new(0.5,0.5)
-	number.TextColor3 = if id == "luxury" then rgb(255,206,104) elseif id == "cyber" then aqua else white
-	local camera = Instance.new("Camera")
-	camera.CFrame = CFrame.lookAt(Vector3.new(-11,10,37), Vector3.new(0,9,0))
-	camera.Parent = view
-	view.CurrentCamera = camera
-	local function fit()
-		local size = view.AbsoluteSize
-		camera.FieldOfView = math.clamp(math.deg(2*math.atan(math.max(10.95,15*size.Y/math.max(1,size.X))/38)),20,100)
-		local p = camera.CFrame:PointToObjectSpace(Vector3.new(0,11.2,3.4))
-		local scale = size.Y / (-2*p.Z*math.tan(math.rad(camera.FieldOfView/2)))
-		number.Position = UDim2.new(0.5,p.X*scale,0.5,-p.Y*scale)
-	end
-	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
-	local model = Themes.build(CFrame.new(0,0,56),id,index)
-	model.Parent = view
-	local floor = Instance.new("Part")
-	floor.Anchored = true
-	floor.Size = Vector3.new(80,0.2,42)
-	floor.Position = Vector3.new(0,-0.1,0)
-	floor.Color = rgb(121,143,209)
-	floor.Parent = view
-end
-
-function Picker.build(parent: Instance, send: (string) -> (), changed: (boolean) -> ())
+function Picker.build(parent: Instance, send: (any) -> (), changed: (boolean) -> ())
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "DinerThemes"
 	screen.ResetOnSpawn = false
@@ -85,7 +18,7 @@ function Picker.build(parent: Instance, send: (string) -> (), changed: (boolean)
 	screen.IgnoreGuiInset = true
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.Parent = parent
-	local toggle = widget(screen,"TextButton","Change",0,0,0,0,navy,"DINER THEME")
+	local toggle = widget(screen,"TextButton","Change",0,0,0,0,navy,"CUSTOMIZE")
 	toggle.AnchorPoint = Vector2.new(1,1)
 	toggle.Position = UDim2.new(1,-16,1,-18)
 	if game:GetService("UserInputService").TouchEnabled then
@@ -112,7 +45,12 @@ function Picker.build(parent: Instance, send: (string) -> (), changed: (boolean)
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	local cards: { [string]: any } = {}
 	local selected, current = "classic", "classic"
-	local busy, offered, available = false, false, false
+	local busy, available = false, false
+	local profile: any = nil
+	local editor = Editor.build(screen, send, function(active: boolean)
+		toggle.Visible = available and not active
+		changed(active)
+	end)
 	local plot = 0
 	local hint = widget(panel,"TextLabel","Hint",0.045,0.887,0.59,0.054,navy,"")
 	hint.TextWrapped = true
@@ -161,7 +99,10 @@ function Picker.build(parent: Instance, send: (string) -> (), changed: (boolean)
 	end
 	local function open()
 		if shade.Visible or not available then return end
-		offered = true
+		if profile.stallIntroduced then
+			editor.open(profile, plot)
+			return
+		end
 		toggle.Visible = false
 		shade.Visible = true
 		changed(true)
@@ -178,7 +119,7 @@ function Picker.build(parent: Instance, send: (string) -> (), changed: (boolean)
 		request += 1
 		local token = request
 		confirm.Text = "Applying…"
-		send(selected)
+		send({action = "chooseTheme", id = selected})
 		task.delay(4,function()
 			if token == request and busy then
 				busy = false
@@ -188,13 +129,23 @@ function Picker.build(parent: Instance, send: (string) -> (), changed: (boolean)
 		end)
 	end)
 	return {
-		update = function(enabled: boolean, index: number?, id: string?)
+		update = function(enabled: boolean, index: number?, data: any)
+			profile = data
+			local id = data and data.stallTheme
 			available = enabled and index ~= nil and id ~= nil
-			if not available then close() end
+			if not available then close() editor.close() end
 			plot = index or 0
 			current = if id and Themes.valid(id) then id else "classic"
-			toggle.Visible = available and not shade.Visible
-			if available and not offered then open() end
+			toggle.Visible = available and not shade.Visible and not editor.isOpen()
+			if available and not data.stallIntroduced then open() end
+		end,
+		saved = editor.close,
+		failed = function(message: string)
+			if editor.isOpen() then editor.error(message) else
+				busy = false
+				hint.Text = message
+				confirm.Text = "Try again"
+			end
 		end,
 		confirmed = function(id: string)
 			current = id

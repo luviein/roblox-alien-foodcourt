@@ -259,9 +259,7 @@ scene.hud = refs.root
 local settingsPanel = SettingsUI.build(playerGui)
 local lab = nil
 local pickerChat: boolean? = nil
-local themes = require(script.Parent.ThemePicker).build(playerGui, function(id: string)
-	sendAction({ action = "chooseTheme", id = id })
-end, function(open: boolean)
+local themes = require(script.Parent.ThemePicker).build(playerGui, sendAction, function(open: boolean)
 	themeOpen = open
 	if open then
 		pickerChat = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat)
@@ -277,7 +275,7 @@ end)
 local function refreshThemes()
 	local profile = snapshot and snapshot.profile
 	themes.update(ready and not atCounter and not labOpen and not settingsPanel.isOpen(),
-		player:GetAttribute("PlotIndex"), profile and profile.stallTheme)
+		player:GetAttribute("PlotIndex"), profile)
 end
 player:GetAttributeChangedSignal("PlotIndex"):Connect(refreshThemes)
 settingsPanel.screen.Shade:GetPropertyChangedSignal("Visible"):Connect(refreshThemes)
@@ -558,7 +556,11 @@ end
 local function handleEvent(event)
 	local kind = event.type
 
-	if kind == "themeConfirmed" then
+	if kind == "styleConfirmed" then
+		themes.saved()
+	elseif kind == "styleError" then
+		themes.failed(event.message)
+	elseif kind == "themeConfirmed" then
 		themes.confirmed(event.id)
 		if not atCounter then Scene.explore(scene.frame) end
 	elseif kind == "ingredientAdded" then

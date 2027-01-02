@@ -4,7 +4,11 @@ local Plaza = require(script.Parent.Plaza)
 local Restaurant = require(script.Parent.Restaurant)
 
 local Themes = require(game:GetService("ReplicatedStorage").Shared.StallThemes)
-local preferences: { [Player]: string } = {}
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Kit = require(Shared.StallKit)
+local Catalog = require(Shared.StallCatalog)
+type Style = { items: { [string]: string }, name: string }
+local preferences: { [Player]: Style } = {}
 local PlotService = {}
 local plots: { [number]: {
 	model: Model, counter: BasePart, label: TextLabel, seats: { CFrame },
@@ -53,40 +57,53 @@ local function spawnAtPlot(player: Player, character: Model)
 	position(player, character)
 end
 
-local function dress(index: number, id: string)
+local function dress(index: number, style: Style?, owner: string)
 	local plot = plots[index]
-	if plot.model:GetAttribute("Theme") == id then return end
-	local facade, label = Themes.build(Plaza.plotFrame(index), id, index)
-	label.Text = plot.label.Text
-	local old = plot.model:FindFirstChild("Facade")
-	plot.label = label
-	if old then old:Destroy() end
-	facade.Parent = plot.model
-	plot.model:SetAttribute("Theme", id)
+	local items = if style then style.items else { theme = "classic" }
+	local name = if style and style.name ~= "" then style.name else owner
+	local key = ""
+	for _, group in Catalog.groups do key ..= (items[group.id] or "") .. "/" end
+	if plot.model:GetAttribute("Loadout") ~= key then
+		local facade, label = Kit.build(Plaza.plotFrame(index), index, items)
+		local old = plot.model:FindFirstChild("Facade")
+		plot.label = label
+		if old then old:Destroy() end
+		facade.Parent = plot.model
+		plot.model:SetAttribute("Theme", items.theme)
+		plot.model:SetAttribute("Loadout", key)
+	end
+	plot.label.Text = string.format("%02d  •  %s", index, name)
 end
 
--- A profile can load before assignment or while its owner is a visitor.
-function PlotService.restoreTheme(player: Player, id: any)
-	local theme = if Themes.valid(id) then id else "classic"
-	preferences[player] = theme
+function PlotService.restoreTheme(player: Player, id: any, equipped: any?, name: string?)
+	local items: { [string]: string } = {theme = "classic"}
+	for group, value in equipped or {} do
+		local item = Catalog.items[value]
+		if item and item.group == group and Kit.available(value) then items[group] = value end
+	end
+	if Themes.valid(id) then items.theme = id end
+	local style = {items = items, name = name or ""}
+	preferences[player] = style
 	local index = assigned[player]
-	if index then dress(index, theme) end
+	if index then dress(index, style, player.DisplayName) end
+end
+
+function PlotService.canCustomize(player: Player): boolean
+	local index = assigned[player]
+	return index ~= nil and not cooking[player] and plots[index].model:GetAttribute("OwnerUserId") == player.UserId
 end
 
 function PlotService.chooseTheme(player: Player, id: any): boolean
-	local index = assigned[player]
-	if not index or cooking[player] or not Themes.valid(id) then return false end
-	if plots[index].model:GetAttribute("OwnerUserId") ~= player.UserId then return false end
+	if not Themes.valid(id) or not PlotService.canCustomize(player) then return false end
 	PlotService.restoreTheme(player, id)
 	return true
 end
 
 local function claim(player: Player, index: number)
 	assigned[player] = index
-	dress(index, preferences[player] or "classic")
+	dress(index, preferences[player], player.DisplayName)
 	local plot = plots[index]
 	plot.model:SetAttribute("OwnerUserId", player.UserId)
-	plot.label.Text = string.format("%02d  •  %s", index, player.DisplayName)
 	player:SetAttribute("PlotIndex", index)
 	if player.Character then
 		task.spawn(spawnAtPlot, player, player.Character)
@@ -130,7 +147,7 @@ function PlotService.remove(player: Player)
 	plot.model:SetAttribute("OwnerUserId", nil)
 	plot.label.Text = string.format("%02d  •  AVAILABLE", index)
 	local nextPlayer = table.remove(waiting, 1)
-	if nextPlayer then claim(nextPlayer, index) else dress(index, "classic") end
+	if nextPlayer then claim(nextPlayer, index) else dress(index, nil, "AVAILABLE") end
 end
 
 -- Replicate only lifecycle changes. Clients animate from the counter to the

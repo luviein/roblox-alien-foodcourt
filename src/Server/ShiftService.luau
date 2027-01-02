@@ -13,6 +13,9 @@ local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local Kitchen = require(script.Parent.Kitchen)
 local PlotService = require(script.Parent.PlotService)
+local StallOrders = require(script.Parent.StallOrders)
+local Themes = require(Shared.StallThemes)
+local pendingStyle: { [Player]: boolean } = {}
 local ShopDefs = require(Shared.ShopDefs)
 local HypeDefs = require(Shared.HypeDefs)
 local DishDefs = require(Shared.DishDefs)
@@ -236,6 +239,10 @@ local function pushSnapshot(player: Player)
 			unlocked = profile.unlocked,
 			upgrades = profile.upgrades,
 			stallTheme = profile.stallTheme,
+			stallIntroduced = profile.stallIntroduced,
+			stallName = profile.stallName,
+			stallOwned = if snapshot.atCounter then nil else profile.stallOwned,
+			stallEquipped = if snapshot.atCounter then nil else profile.stallEquipped,
 			lastEarned = kitchen.lastEarned,
 			day = profile.day,
 			recentMenus = profile.recentMenus,
@@ -279,7 +286,7 @@ local function onPlayerAdded(player: Player)
 	kitchens[player] = Kitchen.new({ player })
 	actionBudget[player] = { count = 0, windowStart = os.clock() }
 	local profile = DataService.get(player)
-	if profile then PlotService.restoreTheme(player, profile.stallTheme) end
+	if profile then PlotService.restoreTheme(player, profile.stallTheme, profile.stallEquipped, profile.stallName) end
 	PlotService.join(player)
 	pushSnapshot(player)
 end
@@ -290,6 +297,7 @@ local function onPlayerRemoving(player: Player)
 	actionBudget[player] = nil
 	lastIdlePush[player] = nil
 	lastThemeChange[player] = nil
+	pendingStyle[player] = nil
 
 	-- Was leaking. Every other registry here was cleared and this one was not,
 	-- so a day's rolled conditions stayed keyed to a Player instance that had
@@ -490,21 +498,52 @@ local function onStationAction(player: Player, payload: any)
 		-- connected its handler, so the client asks once on boot.
 		pushSnapshot(player)
 		return
-	elseif action == "chooseTheme" then
+	elseif action == "chooseTheme" or action == "customize" then
 		local profile = DataService.get(player)
-		if not profile or kitchen.state ~= "Idle" then return end
-		local t = os.clock()
-		if t - (lastThemeChange[player] or -math.huge) < 1 then return end
-		local id = payload.id
-		if not PlotService.chooseTheme(player, id) then return end
-		lastThemeChange[player] = t
-		if profile.stallTheme ~= id then
-			DataService.update(player, function(data) data.stallTheme = id end)
+		if not profile or kitchen.state ~= "Idle" or not PlotService.canCustomize(player) then return end
+		local function reject(message: string)
+			kitchen:emit({ type = "styleError", message = message })
+			pushSnapshot(player)
 		end
-		kitchen:emit({ type = "themeConfirmed", id = id })
+		local t = os.clock()
+		if pendingStyle[player] then return end
+		if t - (lastThemeChange[player] or -math.huge) < 0.7 then
+			reject("Please wait a moment.")
+			return
+		end
+		lastThemeChange[player] = t
+		local first = action == "chooseTheme"
+		if first == profile.stallIntroduced or (first and not Themes.valid(payload.id)) then
+			reject("Reopen the stall menu.")
+			return
+		end
+		local selection = if first then {theme = payload.id} else payload.selection
+		local expected = if first then 0 else payload.total
+		local name = if first then "" else payload.name
+		if not StallOrders.validName(name) then reject("Use up to 22 characters.") return end
+		local cost, message = StallOrders.quote(profile, selection, expected)
+		if not cost then reject(message or "Unavailable.") return end
+		name = name:match("^%s*(.-)%s*$")
+		if name ~= profile.stallName then
+			pendingStyle[player] = true
+			name = StallOrders.filter(player, name)
+			pendingStyle[player] = nil
+			-- Filtering yields. Re-check the original session, plot and prices.
+			if kitchens[player] ~= kitchen or DataService.get(player) ~= profile then return end
+			if not name then reject("Name unavailable. Try another or leave it blank.") return end
+			if kitchen.state ~= "Idle" or not PlotService.canCustomize(player) then return end
+			cost, message = StallOrders.quote(profile, selection, expected)
+			if not cost then reject(message or "Unavailable.") return end
+		end
+		PlotService.restoreTheme(player, selection.theme, selection, name)
+		DataService.update(player, function(data)
+			StallOrders.commit(data, selection, name, cost)
+		end)
+		kitchen:emit({ type = if first then "themeConfirmed" else "styleConfirmed", id = selection.theme })
 		pushSnapshot(player)
 		return
 	elseif action == "enterCounter" then
+		if pendingStyle[player] then return end
 		if kitchen.state == "Idle" and PlotService.enter(player) then
 			pushSnapshot(player)
 		end
@@ -926,7 +965,7 @@ function ShiftService.start()
 		-- screen even for earnings already banked and waiting. A bug in one
 		-- feature should not blank the rest of them.
 		local profile = DataService.get(player)
-		if kitchens[player] and profile then PlotService.restoreTheme(player, profile.stallTheme) end
+		if kitchens[player] and profile then PlotService.restoreTheme(player, profile.stallTheme, profile.stallEquipped, profile.stallName) end
 		local ok, err = pcall(settleOffline, player)
 		if not ok then
 			warn("[offline] settling failed for " .. player.Name .. ": " .. tostring(err))

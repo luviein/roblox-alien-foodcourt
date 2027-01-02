@@ -131,5 +131,36 @@ return function()
 		ShopDefs.refundValue("word", #levels + 5), everything)
 	t:equal("an unknown upgrade refunds nothing", ShopDefs.refundValue("nonsense", 3), 0)
 
+	local Orders = require(script.Parent.Parent.StallOrders)
+	local Catalog = require(Shared.StallCatalog)
+	local count = 0
+	for _, group in Catalog.groups do
+		for _, item in Catalog.rows[group.id] do
+			assert(Catalog.items[item.id] == item and item.group == group.id)
+			count += 1
+		end
+	end
+	t:equal("catalog size", count, 110)
+	local data: any = { cash = 200, stallOwned = {} }
+	local cart = { theme = "solar", counter = "jar" }
+	local function supplied(_id: string) return true end
+	t:equal("free theme", Orders.quote(data, {theme="cyber"}, 0), 0)
+	t:equal("unavailable model", Orders.quote(data, cart, 100, function() return false end), nil)
+	t:equal("wrong slot", Orders.quote(data, {theme="jar"}, 100, supplied), nil)
+	t:equal("reject unknown", Orders.quote(data, {theme="abc"}, 0, supplied), nil)
+	t:equal("reject fake price", Orders.quote(data, cart, 0, supplied), nil)
+	t:equal("reject overspend", Orders.quote(data, {theme="solar", plants="bench"}, 1400, supplied), nil)
+	t:equal("validated cost", Orders.quote(data, cart, 100, supplied), 100)
+	Orders.commit(data, cart, "Orbit", 100)
+	t:equal("debit once", data.cash, 100)
+	t:equal("intro complete", data.stallIntroduced, true)
+	t:equal("persist selection", data.stallEquipped.counter, "jar")
+	t:equal("stale quote blocked", Orders.quote(data, cart, 100, supplied), nil)
+	t:equal("re-equip free", Orders.quote(data, cart, 0, supplied), 0)
+	Orders.commit(data, {theme="classic"}, "", 0)
+	t:equal("reset retains owned items", data.stallOwned.jar, true)
+	t:equal("reset clears slot", data.stallEquipped.counter, nil)
+	t:equal("block line breaks", Orders.validName("X\nY"), false)
+	t:equal("block overlong names", Orders.validName(string.rep("x",23)), false)
 	return t
 end
