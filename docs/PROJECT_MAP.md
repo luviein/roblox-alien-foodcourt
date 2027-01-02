@@ -94,12 +94,12 @@ No additional place export is needed to follow the mapped loop. To audit unmappe
 
 ## Pizza station
 
-Pizza is a free starter for new and reconciled profiles. Draft Pizza alone to test it. OrderService adds six seconds of patience and picks mozzarella plus one to three extras. Kitchen routes pizza actions to Server/PizzaStation and ticks the oven while other orders are active. Shared/PizzaRules validates normalized board samples and free-angle swipes. Client/PizzaView owns the board and clickable oven reminders.
+Pizza is a free starter for new and reconciled profiles. Draft Pizza alone to test it. OrderService adds six seconds of patience and picks mozzarella plus one to three extras. Kitchen routes pizza actions to Server/PizzaStation and ticks the oven while other orders are active. Shared/PizzaRules validates normalized board samples and cut angles. Client/PizzaView owns the board and clickable oven reminders.
 
 - Drag over 85% of the board. Partial sauce strokes are local and reset on leaving the board. Completed stages stay on the ticket.
 - Tap requested toppings or press Q/W/E/A/S/D. Bake with the action button or Space. X returns to the queue.
 - Switch tickets during the six-second bake. Reopen via the timer and take out within 1.5 seconds for perfect oven timing. Five seconds late burns the pizza. Discard a burnt pizza to fail that ticket.
-- Swipe across the center three times at angles at least 20 degrees apart, then serve. Verify one trash box, zero dishes and one toilet customer. Check wrong toppings, duplicate cuts, timeout and switching on mobile too.
+- Hover to preview a diameter through the cursor and center. Click or tap three times at angles at least 20 degrees apart, then serve. Verify one trash box, zero dishes and one toilet customer. Check wrong toppings, duplicate cuts, timeout and switching on mobile too.
 
 ### Optional Tripo models
 

@@ -93,13 +93,13 @@ function PizzaView.build(root, send, blocked)
 		line.BackgroundColor3 = green
 		lines[i] = line
 	end
-	local preview = widget(board,"Frame","Swipe",0.5,0.5,0,0.015,cyan,nil)
+	local preview = widget(board,"Frame","CutPreview",0.5,0.5,0.98,0.015,cyan,nil)
 	preview.AnchorPoint, preview.Visible = Vector2.new(0.5,0.5),false
 	local cursor = widget(board,"Frame","Pointer",0.5,0.5,0.06,0.06,green,nil)
 	cursor.AnchorPoint, cursor.Visible = Vector2.new(0.5,0.5),false
 	local current: any = nil
 	local pointer: InputObject? = nil
-	local start = Vector2.zero
+	local center = Vector2.new(0.5,0.5)
 	local points,mask = {},{}
 	local count, retry, nextUpdate = 0,0,0
 	local action = ""
@@ -128,25 +128,25 @@ function PizzaView.build(root, send, blocked)
 	local function position(input)
 		return (Vector2.new(input.Position.X,input.Position.Y)-board.AbsolutePosition)/board.AbsoluteSize
 	end
-	local function sample(v)
-		if current.pizza.stage == "slice" then
-			local delta = v-start
-			local finish = v
-			if delta.Magnitude > 0 then
-				local offset = start-Vector2.new(0.5,0.5)
-				local along = offset:Dot(delta.Unit)
-				local limit = math.sqrt(math.max(0,0.25-offset:Dot(offset)+along*along))-along
-				finish = start+delta.Unit*math.clamp(limit,0,delta.Magnitude)
-			end
-			local mid = (start+finish)*0.5
-			preview.Position = scale(mid.X,mid.Y)
-			preview.Size = scale((finish-start).Magnitude,0.015)
-			preview.Rotation = math.deg(math.atan2(delta.Y,delta.X))
-			preview.BackgroundColor3 = if Rules.cut(start,v,current.pizza.cuts) then green else cyan
-			preview.Visible = true
-			cursor.Position,cursor.Visible = scale(finish.X,finish.Y),true
+	local function aim(v: Vector2, commit: boolean)
+		local offset = v-center
+		preview.Visible = false
+		if offset.Magnitude > 0.5 or blocked() then return end
+		local radius = if offset.Magnitude < 0.01 then Vector2.new(0,0.5) else offset.Unit*0.5
+		local a,b = center-radius,center+radius
+		local angle = Rules.cut(a,b,current.pizza.cuts)
+		if not angle then
+			if commit then hint.Text = "Choose a different angle" end
 			return
 		end
+		if commit then
+			act("cut",{from=a,to=b})
+		else
+			preview.Rotation = math.deg(angle)
+			preview.Visible = true
+		end
+	end
+	local function sample(v)
 		if not Rules.valid(v) then return end
 		cursor.Position,cursor.Visible = scale(v.X,v.Y),true
 		if current.pizza.stage ~= "sauce" or count >= Rules.target then return end
@@ -162,22 +162,23 @@ function PizzaView.build(root, send, blocked)
 	board.InputBegan:Connect(function(input)
 		if pointer or not current or blocked() then return end
 		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-		if current.pizza.stage ~= "sauce" and current.pizza.stage ~= "slice" then return end
-		pointer,start = input,position(input)
-		sample(start)
+		if current.pizza.stage == "slice" then
+			aim(position(input),true)
+		elseif current.pizza.stage == "sauce" then
+			pointer = input
+			sample(position(input))
+		end
 	end)
 	Input.InputChanged:Connect(function(input)
+		if current and current.pizza.stage == "slice" and input.UserInputType == Enum.UserInputType.MouseMovement then
+			aim(position(input),false)
+		end
 		if pointer and (pointer == input or (pointer.UserInputType == Enum.UserInputType.MouseButton1
 			and input.UserInputType == Enum.UserInputType.MouseMovement)) then sample(position(input)) end
 	end)
 	Input.InputEnded:Connect(function(input)
 		if not pointer or (pointer ~= input and input.UserInputType ~= Enum.UserInputType.MouseButton1) then return end
-		pointer,cursor.Visible,preview.Visible = nil,false,false
-		if current and current.pizza.stage == "slice" then
-			local finish = position(input)
-			if Rules.cut(start,finish,current.pizza.cuts) then act("cut",{from=start,to=finish})
-			else hint.Text = "Cross the center at a new angle" end
-		end
+		pointer,cursor.Visible = nil,false
 	end)
 
 	local bubbles = {}
@@ -211,6 +212,7 @@ function PizzaView.build(root, send, blocked)
 			status.Text,meter.Size,meter.BackgroundColor3 = "0%",scale(0,0.032),cyan
 		end
 		current = active
+		if blocked() then preview.Visible = false end
 		if not active then return end
 		local p = active.pizza
 		local stage = p.stage
@@ -247,7 +249,7 @@ function PizzaView.build(root, send, blocked)
 		elseif stage == "baking" then hint.Text = "Baking • Go back to work on another order"
 		elseif stage == "ready" then action,hint.Text = "take","Take it out before it burns!"
 		elseif stage == "burnt" then action,hint.Text = "discard","Burnt • Discard this order"
-		elseif stage == "slice" then hint.Text = "Drag across the center at three different angles   •   "..p.slices.." / 3"
+		elseif stage == "slice" then hint.Text = "Hover to aim • Click or tap to cut   •   "..p.slices.." / 3"
 		else action,hint.Text = "serve","Boxed • Ready to serve" end
 		button.Visible = action ~= ""
 		button.Text = ({bake="Bake",take="Take out",discard="Discard",serve="Serve"})[action] or ""
