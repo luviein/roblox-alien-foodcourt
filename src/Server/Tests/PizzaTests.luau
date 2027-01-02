@@ -6,10 +6,11 @@ local Rules = require(game:GetService("ReplicatedStorage").Shared.PizzaRules)
 return function()
 	local t = Runner.new("pizza")
 	local k = Kitchen.new({})
-	k:startShift({menu={"pizza"}, seed=7, shiftDuration=90, orderSlots=3, orderPatience=15})
+	k:startShift({menu={"pizza"}, seed=7, shiftDuration=90, orderSlots=3})
 	k:spawnOrder()
 	local o = k.orders[1]
 	local p = o.pizza
+	t:equal("base pizza patience",math.round(o.expiresAt-o.createdAt),30)
 	local function act(op, fields: any?)
 		local data = fields or {}
 		data.op,data.orderId,data.stamp = op,o.id,o.createdAt
@@ -39,6 +40,7 @@ return function()
 	t:equal("missing topping",p.stage,"toppings")
 	for _,key in o.keys do act("add",{key=key}) end
 	act("bake",nil)
+	t:equal("three-second bake",math.round(o.readyAt-workspace:GetServerTimeNow()),3)
 	t:equal("hands free",k.activeOrderId,nil)
 	k:spawnOrder()
 	local other = k.orders[2]

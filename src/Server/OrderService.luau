@@ -11,7 +11,6 @@ local DishDefs = require(Shared.DishDefs)
 
 local OPTIONAL_CHANCE = 0.55
 
-local Pizza = require(game:GetService("ReplicatedStorage").Shared.PizzaRules)
 local OrderService = {}
 
 export type Order = {
@@ -127,7 +126,7 @@ function OrderService.create(bag: Bag, orderId: number, now: number, patience: n
 		required = required,
 		keys = keys,
 		createdAt = now,
-		expiresAt = now + patience + (if oven then Pizza.bake else 0),
+		expiresAt = now + patience + (if oven then Config.STATION_PATIENCE_BONUS else 0),
 		baseValue = dish.baseValue,
 		timing = dish.timing,
 	}

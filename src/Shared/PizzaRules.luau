@@ -1,7 +1,7 @@
 --!strict
 -- Board points are normalized to a unit square, independent of screen size.
 local Pizza = {
-	bake = 6, perfect = 1.5, good = 3, burn = 5,
+	bake = 3, perfect = 1.5, good = 3, burn = 5,
 	coverage = 0.85, maxPoints = 160, minSpread = 0.65, minCut = 0.08,
 }
 local centre = Vector2.new(0.5,0.5)

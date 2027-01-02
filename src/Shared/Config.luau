@@ -12,10 +12,10 @@ Config.BUILD = "counter-arrival-1"
 -- ---------------------------------------------------------------- shift ----
 -- One shift is one day: morning, afternoon and night, thirty seconds each.
 Config.SHIFT_DURATION = 90
--- Base seconds before a customer walks out. Deliberately tight: at 22s every
--- order graded Perfect, so the combo never broke and the multiplier sat on its
--- ceiling for the back half of the shift. Counter Service upgrades raise this.
-Config.ORDER_PATIENCE = 15
+-- Seconds at the counter. Multi-stage orders get extra time for aiming,
+-- switching tickets and cooking, independent of the appliance timer.
+Config.ORDER_PATIENCE = 20
+Config.STATION_PATIENCE_BONUS = 10
 Config.MAX_ORDER_SLOTS = 4         -- hard cap on tickets on screen
 
 -- Difficulty curve. Each entry is {progress 0-1, value}. The value used is
