@@ -66,5 +66,33 @@ return function()
 	Station.update(other,13)
 	t:equal("overflow",other.ramen.broth,"Sloppy")
 	t:equal("auto stop",other.ramen.stage,"toppings")
+	local batch = Kitchen.new({})
+	batch:startShift({menu={"ramen"},seed=9,shiftDuration=90,orderSlots=4})
+	for i=1,4 do
+		batch:spawnOrder()
+		batch.orders[i].arrived = i<4
+	end
+	local a,b,c,walking = table.unpack(batch.orders)
+	local function press(op)
+		batch:ramenAction({op=op,orderId=a.id,stamp=a.createdAt})
+	end
+	press("boilAll")
+	t:equal("starts three",c.ramen.stage,"boiling")
+	t:equal("simultaneous",a.readyAt,b.readyAt)
+	t:equal("skip walking",walking.ramen.stage,"raw")
+	press("liftNext")
+	t:equal("no early pickup",a.ramen.stage,"boiling")
+	local now = workspace:GetServerTimeNow()
+	a.readyAt,b.readyAt,c.readyAt = now-0.5,now-1,now-0.5
+	press("liftNext")
+	t:equal("oldest first",b.ramen.stage,"broth")
+	t:equal("one per press",a.ramen.stage,"boiling")
+	press("liftNext")
+	t:equal("ties use queue order",a.ramen.stage,"broth")
+	press("liftNext")
+	press("liftNext")
+	t:equal("third lifted",c.ramen.stage,"broth")
+	t:equal("first bowl stays open",batch.activeOrderId,b.id)
+	t:equal("no auto pour",b.ramen.pouring,nil)
 	return t
 end

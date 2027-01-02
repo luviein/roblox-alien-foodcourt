@@ -1,6 +1,6 @@
 # Alien Food Court project map
 
-2027-01-03 · ramen-1. Rojo build and 338 Studio assertions passed. Concurrent clients, mobile and live saves remain unverified.
+2027-01-03 · ramen-1. Rojo build and 348 Studio assertions passed. Concurrent clients, mobile and live saves remain unverified.
 
 ## Runtime layout
 
@@ -122,7 +122,8 @@ Each supplied Model replaces just its named layer. Keep BakedPizza free of sauce
 
 [Studio preview](ramen-preview.jpg) · Ramen keeps its shop unlock. Temporary Studio profiles with debug commands enabled may draft it immediately. Base patience starts at arrival and lasts 20 seconds for regular tickets, 30 for Pizza and Ramen, plus upgrades.
 
+- Press B or tap Boil All to start all arrived, unstarted Ramen orders together. Tap Space once per ready basket with hands free or while viewing a pot or unstarted broth. Oldest ready basket goes first, with ticket order breaking ties. The first lifted bowl stays open and the others have Add broth buttons. Patience continues while bowls wait.
 - Selecting Ramen starts a five-second boil. Switch tickets and return by clicking its timer. Lift with Space or the button. Server/RamenStation grades the lift and tracks broth using server time and Shared/RamenRules.
-- Hold Space or Pour and release in the green zone. A full pour takes 2.4 seconds and overflows automatically. The worst grade from patience, noodles and broth determines payout on the 160 base value.
+- Once all ready baskets are lifted, hold Space or Pour and release in the green zone. A full pour takes 2.4 seconds and overflows automatically. The worst grade from patience, noodles and broth determines payout on the 160 base value.
 - Pick requested toppings with Q/W/E/A/S/D or tap. Serve with Space or the button. Verify one bowl and one customer count.
 - Client/RamenView owns input and timing feedback. Client/RamenModels builds local pot, continuous noodle strands, broth, ladle, toppings and tray. Check touch release and performance on mobile.

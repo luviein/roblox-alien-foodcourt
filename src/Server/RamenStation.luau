@@ -26,8 +26,41 @@ function Station.update(order, t: number)
 	if p.pouring and t >= p.pouring+Rules.pour then finishPour(p,t) end
 end
 
+local function lift(o,t: number)
+	o.ramen.noodles = Score.fryGrade(t-o.readyAt,Rules)
+	o.ramen.stage = "broth"
+end
+
+-- A batch request is anchored to a live ticket, even when several key presses
+-- arrive before the client receives the next snapshot.
+local function batch(kitchen,data,t: number)
+	local anchor = kitchen:findOrder(data.orderId)
+	if not anchor or not anchor.ramen or not anchor.arrived or anchor.createdAt~=data.stamp
+		or t>=anchor.expiresAt then return end
+	local active = kitchen:activeOrder()
+	if data.op=="boilAll" then
+		if anchor.ramen.stage~="raw" then return end
+		for _,order in kitchen.orders do
+			if order.ramen and order.arrived and t<order.expiresAt then Station.start(order,t) end
+		end
+		if not active then kitchen:selectOrder(anchor.id) end
+		return
+	end
+	if active and (not active.ramen or not (Rules.inPot(active.ramen)
+		or (active.ramen.stage=="broth" and not active.ramen.pouring))) then return end
+	local nextOrder = Rules.nextBasket(kitchen.orders,t)
+	if not nextOrder then return end
+	lift(nextOrder,t)
+	-- Keep the first lifted bowl open while subsequent baskets drain.
+	if not active or Rules.inPot(active.ramen) then kitchen:selectOrder(nextOrder.id) end
+end
+
 function Station.act(kitchen, data, t: number)
 	if kitchen.state ~= "Service" or kitchen.chore then return end
+	if data.op=="boilAll" or data.op=="liftNext" then
+		if type(data.orderId)=="number" then batch(kitchen,data,t) end
+		return
+	end
 	local o = kitchen:activeOrder()
 	if not o or not o.ramen or not o.arrived or o.id ~= data.orderId or o.createdAt ~= data.stamp
 		or t >= o.expiresAt then return end
@@ -36,8 +69,7 @@ function Station.act(kitchen, data, t: number)
 	if op == "back" then
 		kitchen.activeOrderId = nil
 	elseif op == "lift" and (p.stage == "ready" or p.stage == "overcooked") then
-		p.noodles = Score.fryGrade(t-o.readyAt,Rules)
-		p.stage = "broth"
+		lift(o,t)
 	elseif p.stage == "broth" then
 		if op == "pour" and not p.pouring then p.pouring = t
 		elseif op == "stop" and p.pouring then finishPour(p,t) end

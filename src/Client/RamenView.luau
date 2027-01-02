@@ -44,6 +44,11 @@ function View.build(root,send,blocked)
 	view.CurrentCamera = cam
 	view.Ambient,view.LightColor = Color3.fromRGB(152,149,154),Color3.fromRGB(226,216,200)
 	view.LightDirection = Vector3.new(0.65,-1,0.5)
+	local batch = widget(root,"TextButton","BoilAll",0.008,0.36,0.105,0.09,cyan,"Boil All [B]")
+	batch.ZIndex,batch.Visible,batch.TextColor3 = 13,false,navy
+	local raw: any = nil
+	local orders = {}
+	local free = false
 	local current: any = nil
 	local held: InputObject? = nil
 	local started = 0
@@ -76,7 +81,28 @@ function View.build(root,send,blocked)
 			and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.KeyCode==Enum.KeyCode.Space))) then release() end
 	end)
 	Input.WindowFocusReleased:Connect(release)
+	local function boilAll()
+		if raw and not blocked() then
+			send({action="ramen",op="boilAll",orderId=raw.id,stamp=raw.createdAt})
+		end
+	end
+	batch.Activated:Connect(boilAll)
+	local function readyBasket()
+		if held or blocked() or (not free and not current) then return nil end
+		if current then
+			local p = current.ramen
+			if not Rules.inPot(p) and (p.stage~="broth" or p.pouring) then return nil end
+		end
+		return Rules.nextBasket(orders,workspace:GetServerTimeNow())
+	end
+	local function liftNext()
+		local o = readyBasket()
+		if not o then return false end
+		send({action="ramen",op="liftNext",orderId=o.id,stamp=o.createdAt})
+		return true
+	end
 	local function primary()
+		if liftNext() then return end
 		if current then act(if current.ramen.stage=="serve" then "serve" else "lift",nil) end
 	end
 	action.Activated:Connect(primary)
@@ -96,11 +122,20 @@ function View.build(root,send,blocked)
 
 	local function render(s)
 		local active = nil
+		raw,free = nil,false
+		local count = 0
 		if s.atCounter and s.state=="Service" and not s.chore then
-			for _,o in s.orders do
-				if o.id==s.activeOrderId and o.ramen then active=o break end
+			orders,free = s.orders,s.activeOrderId==nil
+			for _,o in orders do
+				if o.id==s.activeOrderId and o.ramen then active=o end
+				if o.arrived and o.ramen and o.ramen.stage=="raw" then
+					raw = raw or o
+					count += 1
+				end
 			end
 		end
+		batch.Visible = count>0
+		if raw then batch.Text = "Boil All [B]\n"..count.." waiting" end
 		if not current and not active then return end
 		local changed = not active or not current or current.id~=active.id or current.createdAt~=active.createdAt
 		if changed or active.ramen.stage~="broth" then held=nil end
@@ -114,7 +149,7 @@ function View.build(root,send,blocked)
 		end
 		local p = active.ramen
 		local stage = p.stage
-		local pot = stage=="boiling" or stage=="ready" or stage=="overcooked"
+		local pot = Rules.inPot(p)
 		local broth,tray = stage=="broth",stage=="serve"
 		local mode = if pot then "pot" elseif tray then "tray" else "bowl"
 		if changed or lastMode~=mode or lastCount~=p.count then
@@ -134,6 +169,7 @@ function View.build(root,send,blocked)
 		title.Text = if pot then "1   Boil Noodles" elseif broth then "2   Pour Broth" elseif tray then "4   Serve" else "3   Add Toppings"
 		action.Visible,clock.Visible,pour.Visible,gauge.Visible = pot or tray,pot,broth,broth
 		status.Visible = pot or broth
+		action.Position,action.Size = scale(0.75,0.69),scale(0.23,0.16)
 		action.Text = if tray then "Serve" else "Lift"
 		action.BackgroundColor3 = if tray then green elseif stage=="boiling" then slate else cyan
 		hint.Text = if pot then "Lift in the green zone  •  You can work on another order while it boils"
@@ -156,6 +192,18 @@ function View.build(root,send,blocked)
 		nextUpdate = now+0.033
 		local o,p = current,current.ramen
 		patience.Size = scale(0.21*math.clamp((o.expiresAt-now)/(o.expiresAt-o.createdAt),0,1),0.022)
+		if clock.Visible or gauge.Visible then
+			local nextOrder = readyBasket()
+			action.Visible = clock.Visible or nextOrder~=nil
+			action.Text = if nextOrder then "Lift #"..nextOrder.id.." [Space]" else "Lift"
+			action.BackgroundColor3 = if nextOrder then cyan else slate
+			if gauge.Visible then
+				action.Position = scale(0.82,0.69)
+				action.Size = scale(0.16,0.14)
+				hint.Text = if nextOrder then "Space lifts the next basket  •  This bowl will wait"
+					else p.noodles.." noodles  •  Hold Pour or Space and release in the green zone"
+			end
+		end
 		if clock.Visible then
 			local late = now-o.readyAt
 			hand.Position = scale(math.clamp((Rules.boil+late)/span,0,0.975),-0.23)
@@ -176,6 +224,8 @@ function View.build(root,send,blocked)
 		end
 	end
 	local function key(input,ingredient)
+		if input.KeyCode==Enum.KeyCode.B then boilAll() return true end
+		if input.KeyCode==Enum.KeyCode.Space and liftNext() then return true end
 		if not current then return false end
 		if input.KeyCode==Enum.KeyCode.Space then
 			if current.ramen.stage=="broth" then hold(input) else primary() end

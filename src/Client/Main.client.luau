@@ -477,7 +477,7 @@ local BOUND_KEYS = {
 	Enum.KeyCode.Q, Enum.KeyCode.W, Enum.KeyCode.E, Enum.KeyCode.R, Enum.KeyCode.T,
 	Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.G,
 	Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four,
-	Enum.KeyCode.Space, Enum.KeyCode.X,
+	Enum.KeyCode.Space, Enum.KeyCode.X, Enum.KeyCode.B,
 	Enum.KeyCode.Backspace,
 	Enum.KeyCode.F5, Enum.KeyCode.F6, Enum.KeyCode.F7, Enum.KeyCode.F8,
 }

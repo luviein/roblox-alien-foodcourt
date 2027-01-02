@@ -1,5 +1,6 @@
 --!strict
 local StationUI = {}
+local Ramen = require(game:GetService("ReplicatedStorage").Shared.RamenRules)
 local navy = Color3.fromRGB(20,31,57)
 local slate = Color3.fromRGB(53,72,109)
 local green = Color3.fromRGB(71,232,150)
@@ -40,7 +41,7 @@ function StationUI.timers(root,send,blocked)
 				if s.activeOrderId == o.id then continue end
 				local p = o.pizza or o.ramen
 				if p and (p.stage=="baking" or p.stage=="boiling" or p.stage=="ready"
-					or p.stage=="burnt" or p.stage=="overcooked") then table.insert(orders,o) end
+					or p.stage=="broth" or p.stage=="burnt" or p.stage=="overcooked") then table.insert(orders,o) end
 			end
 		end
 		for i in orders do
@@ -59,8 +60,9 @@ function StationUI.timers(root,send,blocked)
 		local now = workspace:GetServerTimeNow()
 		if now < nextUpdate then return end
 		nextUpdate = now+0.05
+		local nextRamen = if handsFree then Ramen.nextBasket(orders,now) else nil
 		local nextPizza = nil
-		if handsFree then
+		if handsFree and not nextRamen then
 			for _,o in orders do
 				if o.pizza and now>=o.readyAt and now<o.burnAt and now<o.expiresAt
 					and (not nextPizza or o.burnAt<nextPizza.burnAt) then nextPizza=o end
@@ -68,9 +70,15 @@ function StationUI.timers(root,send,blocked)
 		end
 		for i,o in orders do
 			local b,left = bubbles[i],o.readyAt-now
+			if o.ramen and o.ramen.stage=="broth" then
+				b.BackgroundColor3,b.TextColor3 = slate,Color3.new(1,1,1)
+				b.Text = "Ramen #"..o.id.."\nAdd broth"
+				continue
+			end
 			b.BackgroundColor3 = if left>0 then slate elseif now<o.burnAt then green else orange
 			b.TextColor3 = if left>0 then Color3.new(1,1,1) else navy
 			b.Text = (if o.ramen then "Ramen #" else "Pizza #")..o.id.."\n"..(if left>0 then string.format("%.1fs",left)
+				elseif o==nextRamen then "Lift [Space]"
 				elseif o==nextPizza then string.format("[Space] %.1fs",o.burnAt-now)
 				elseif now<o.burnAt then string.format("Ready %.1fs",o.burnAt-now) elseif o.ramen then "Overcooked" else "Burnt")
 		end
