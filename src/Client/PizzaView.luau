@@ -4,6 +4,7 @@ local Input = game:GetService("UserInputService")
 local Rules = require(RS.Shared.PizzaRules)
 local Defs = require(RS.Shared.DishDefs)
 local PizzaView = {}
+local Models = require(script.Parent.PizzaModels)
 local navy = Color3.fromRGB(20,31,57)
 local slate = Color3.fromRGB(53,72,109)
 local cyan = Color3.fromRGB(61,231,245)
@@ -37,25 +38,50 @@ end
 local function viewport(parent,x,y,w,h)
 	local view = widget(parent,"ViewportFrame","Models",x,y,w,h,nil,nil)
 	local camera = Instance.new("Camera")
-	camera.CFrame = CFrame.lookAt(Vector3.new(0,10,6),Vector3.zero)
-	camera.FieldOfView = 40
 	camera.Parent = view
 	view.CurrentCamera = camera
-	local mounted = {}
-	return function(names: {string})
+	view.Ambient = Color3.fromRGB(145,145,157)
+	view.LightColor = Color3.fromRGB(205,195,177)
+	view.LightDirection = Vector3.new(0.65,-1,0.7)
+	local mounted: {[string]:Model} = {}
+	local previous = ""
+	return function(names: {string}, mode: string, cuts: {number}?)
+		local signature = mode..table.concat(names,"/")..(if cuts then table.concat(cuts,",") else "")
+		if previous == signature then return end
+		previous = signature
+		local baked = table.find(names,"BakedPizza") ~= nil
 		local folder = RS:FindFirstChild("PizzaAssets")
-		if not folder then return end
-		for name,model in mounted do
-			if not table.find(names,name) then model:Destroy() mounted[name] = nil end
+		local oldCuts = view:FindFirstChild("Slices")
+		if oldCuts then oldCuts:Destroy() end
+		if cuts then Models.seams(cuts).Parent = view end
+		local target = Vector3.zero
+		local eye = Vector3.new(0,15,0)
+		local up = Vector3.new(0,0,-1)
+		camera.FieldOfView = 30
+		if mode == "oven" then
+			target,eye,up = Vector3.new(0,1,0),Vector3.new(0,4,23),Vector3.yAxis
+		elseif mode == "box" then
+			target,eye,up = Vector3.new(0,1.2,-1),Vector3.new(0,20,13),Vector3.yAxis
+		elseif mode == "side" then
+			eye,up = Vector3.new(0,10,6),Vector3.yAxis
+			camera.FieldOfView = 40
+		end
+		camera.CFrame = CFrame.lookAt(eye,target,up)
+		for key,model in mounted do
+			if not table.find(names,model.Name) or key ~= model.Name..tostring(baked) then
+				model:Destroy()
+				mounted[key] = nil
+			end
 		end
 		for _,name in names do
-			local source = folder:FindFirstChild(name)
-			if source and source:IsA("Model") and not mounted[name] then
-				local copy = source:Clone()
-				copy:PivotTo(CFrame.identity)
-				copy.Parent = view
-				mounted[name] = copy
-			end
+			local key = name..tostring(baked)
+			if mounted[key] then continue end
+			local source = folder and folder:FindFirstChild(name)
+			local copy = if source and source:IsA("Model") then source:Clone() else Models.build(name,baked)
+			copy.Name = name
+			copy:PivotTo(CFrame.identity)
+			copy.Parent = view
+			mounted[key] = copy
 		end
 	end
 end
@@ -73,6 +99,7 @@ function PizzaView.build(root, send, blocked)
 	Instance.new("UIAspectRatioConstraint",board)
 	board.UICorner.CornerRadius = UDim.new(0.5,0)
 	board.Active = true
+	board.BackgroundTransparency = 1
 	local mount = viewport(board,0,0,1,1)
 	local side = viewport(panel,0.76,0.16,0.22,0.39)
 	local hint = widget(panel,"TextLabel","Hint",0.03,0.905,0.94,0.075,nil,"")
@@ -82,18 +109,20 @@ function PizzaView.build(root, send, blocked)
 	button.TextColor3 = navy
 	local cells,lines,choices = {},{},{}
 	for i,v in Rules.cells do
-		local dot = widget(board,"Frame","Coverage",v.X,v.Y,0.055,0.055,navy,nil)
+		local dot = widget(board,"Frame","Coverage",v.X,v.Y,0.108,0.108,Color3.fromRGB(207+i%4*4,55+i%3*3,30),nil)
 		dot.AnchorPoint = Vector2.new(0.5,0.5)
-		dot.BackgroundTransparency = 0.35
+		dot.UICorner.CornerRadius = UDim.new(0.5,0)
+		dot.Position = scale(0.5+(v.X-0.5)*0.77,0.5+(v.Y-0.5)*0.77)
+		dot.Visible = false
 		cells[i] = dot
 	end
 	for i=1,3 do
-		local line = widget(board,"Frame","Cut",0.5,0.5,0.98,0.018,cyan,nil)
+		local line = widget(board,"Frame","Cut",0.5,0.5,0.90,0.012,cyan,nil)
 		line.AnchorPoint = Vector2.new(0.5,0.5)
-		line.BackgroundColor3 = green
+		line.BackgroundColor3 = Color3.fromRGB(92,42,21)
 		lines[i] = line
 	end
-	local preview = widget(board,"Frame","CutPreview",0.5,0.5,0.98,0.015,cyan,nil)
+	local preview = widget(board,"Frame","CutPreview",0.5,0.5,0.90,0.012,cyan,nil)
 	preview.AnchorPoint, preview.Visible = Vector2.new(0.5,0.5),false
 	local cursor = widget(board,"Frame","Pointer",0.5,0.5,0.06,0.06,green,nil)
 	cursor.AnchorPoint, cursor.Visible = Vector2.new(0.5,0.5),false
@@ -147,14 +176,15 @@ function PizzaView.build(root, send, blocked)
 		end
 	end
 	local function sample(v)
+		v = center+(v-center)/0.77
 		if not Rules.valid(v) then return end
-		cursor.Position,cursor.Visible = scale(v.X,v.Y),true
+		cursor.Position,cursor.Visible = scale(0.5+(v.X-0.5)*0.77,0.5+(v.Y-0.5)*0.77),true
 		if current.pizza.stage ~= "sauce" or count >= Rules.target then return end
 		local n = Rules.paint(mask,v)
 		if n == 0 then return end
 		table.insert(points,v)
 		count += n
-		for i in mask do cells[i].BackgroundColor3 = orange end
+		for i in mask do cells[i].Visible = true end
 		local fraction = math.min(1,count/Rules.target)
 		meter.Size = scale(0.22*fraction,0.032)
 		status.Text = math.floor(fraction*100).."%"
@@ -208,31 +238,34 @@ function PizzaView.build(root, send, blocked)
 			or active.pizza.stage ~= current.pizza.stage then
 			pointer,cursor.Visible,preview.Visible = nil,false,false
 			points,mask,count,retry = {},{},0,0
-			for _,dot in cells do dot.BackgroundColor3 = navy end
+			for _,dot in cells do dot.Visible = false end
 			status.Text,meter.Size,meter.BackgroundColor3 = "0%",scale(0,0.032),cyan
 		end
 		current = active
 		if blocked() then preview.Visible = false end
-		if not active then return end
+		if not active then
+			mount({},"board",nil)
+			side({},"side",nil)
+			return
+		end
 		local p = active.pizza
 		local stage = p.stage
 		local oven = stage == "baking" or stage == "ready" or stage == "burnt"
 		title.Text = titles[stage]
 		local rows = {"Pizza  #"..active.id,""}
-		local models = if oven then {"Oven"} elseif stage == "boxed" then {"Box","BakedPizza"}
+		local models = if oven then {"Oven",if stage == "baking" then "Dough" else "BakedPizza"} elseif stage == "boxed" then {"Box","BakedPizza"}
 			elseif stage == "slice" then {"Board","BakedPizza"} else {"Board","Dough"}
+		if stage ~= "sauce" then table.insert(models,"Sauce") end
 		for i,key in active.keys do
 			local id = active.required[i]
 			table.insert(rows,(if p.added[key] then "✓ " else key.."  ")..Defs.ingredientName(id))
-			if stage == "toppings" and p.added[key] then table.insert(models,id) end
+			if p.added[key] then table.insert(models,id) end
 		end
 		ticket.Text = table.concat(rows,"\n")
-		mount(models)
-		side(if stage == "sauce" then {"SauceBowl"} elseif stage == "slice" then {"Cutter"}
-			elseif stage == "toppings" then {"Tray"} else {})
-		for _,dot in cells do dot.Visible = stage == "sauce" end
+		mount(models,if oven then "oven" elseif stage == "boxed" then "box" else "board",if stage == "boxed" then p.cuts else nil)
+		side(if stage == "sauce" then {"SauceBowl"} elseif stage == "slice" then {"Cutter"} else {},"side",nil)
 		for i,line in lines do
-			line.Visible = (stage == "slice" or stage == "boxed") and p.cuts[i] ~= nil
+			line.Visible = stage == "slice" and p.cuts[i] ~= nil
 			if line.Visible then line.Rotation = math.deg(p.cuts[i]) end
 		end
 		for key,b in choices do

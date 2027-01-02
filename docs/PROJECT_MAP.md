@@ -101,17 +101,19 @@ Pizza is a free starter for new and reconciled profiles. Draft Pizza alone to te
 - Switch tickets during the six-second bake. Reopen via the timer and take out within 1.5 seconds for perfect oven timing. Five seconds late burns the pizza. Discard a burnt pizza to fail that ticket.
 - Hover to preview a diameter through the cursor and center. Click or tap three times at angles at least 20 degrees apart, then serve. Verify one trash box, zero dishes and one toilet customer. Check wrong toppings, duplicate cuts, timeout and switching on mobile too.
 
-### Optional Tripo models
+### Pizza visuals and optional Tripo replacements
 
-Place Models directly inside `ReplicatedStorage.PizzaAssets` in the test place. Keep imported files separately when replacing a temporary Rojo build. Names are case sensitive. Each viewport overlays its models at the same identity pivot, Y up, camera toward the origin from (0,10,6), vertical FOV 40 degrees. Fit the main assembly within roughly six studs across. Preserve relative offsets from the common pivot for topping layers.
+[Studio preview](pizza-preview.jpg) · Client/PizzaModels builds local ViewportFrame layers on demand. PizzaView reuses unchanged layers, maps sauce coverage onto the dough, and passes the three cut angles into the open box. The default box lid animates when it appears.
+
+Place Models directly inside `ReplicatedStorage.PizzaAssets` in the test place. Keep imported files separately when replacing a temporary Rojo build. Names are case sensitive. Each viewport overlays its models at the same identity pivot, Y up, with top-down framing for prep and cutting, and separate camera angles for the oven and box. Use a seven-stud pizza diameter. Base sits at Y=0, sauce at 0.47, cheese at 0.55, toppings near 0.7 and cut lines at 0.92. Preserve relative offsets from the common pivot for topping layers.
 
 | View | Model names |
 | --- | --- |
-| Dough | Board, Dough |
+| Dough | Board, Dough, Sauce |
 | Toppings over dough | mozzarella, pepperoni, mushroom, pineapple, olives, ham |
-| Baking | Oven |
+| Baking | Oven plus the pizza layers |
 | Cutting | Board, BakedPizza |
 | Boxed | Box, BakedPizza |
-| Side slot by stage | SauceBowl, Tray, Cutter |
+| Side slot by stage | SauceBowl, Cutter |
 
-The functional UI works without models. Imported assets, motion and final art still need review.
+Each supplied Model replaces just its named layer. Keep BakedPizza free of sauce and toppings because the order supplies those independently. Test the full order and check rendering cost on mobile after swapping models.
