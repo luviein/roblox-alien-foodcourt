@@ -257,6 +257,8 @@ refs = UI.build(playerGui, {
 refs.screen.Enabled = false
 scene.hud = refs.root
 local settingsPanel = SettingsUI.build(playerGui)
+local timers = require(script.Parent.StationUI).timers(refs.root,sendAction,settingsPanel.isOpen)
+local ramen = require(script.Parent.RamenView).build(refs.root,sendAction,settingsPanel.isOpen)
 local pizza = require(script.Parent.PizzaView).build(refs.root, sendAction, settingsPanel.isOpen)
 local lab = nil
 local pickerChat: boolean? = nil
@@ -387,6 +389,7 @@ end)
 UserInputService.WindowFocusReleased:Connect(releaseSear)
 
 local function handleInput(_actionName: string, inputState: Enum.UserInputState, input: InputObject)
+	if inputState == Enum.UserInputState.Cancel then ramen.release() end
 	if heldInput and heldInput.UserInputType == Enum.UserInputType.Keyboard
 		and (inputState == Enum.UserInputState.Cancel
 			or (inputState == Enum.UserInputState.End and input.KeyCode == heldInput.KeyCode)) then
@@ -451,7 +454,7 @@ local function handleInput(_actionName: string, inputState: Enum.UserInputState,
 		return Enum.ContextActionResult.Sink
 	end
 
-	if pizza.key(keyCode, INGREDIENT_KEYS[keyCode]) then return Enum.ContextActionResult.Sink end
+	if ramen.key(input, INGREDIENT_KEYS[keyCode]) or pizza.key(keyCode, INGREDIENT_KEYS[keyCode]) then return Enum.ContextActionResult.Sink end
 	if keyCode == Enum.KeyCode.Backspace then
 		-- Testing: end the shift now. Backspace because nothing else uses it
 		-- and it is nowhere near the cooking keys, so it cannot be hit by
@@ -681,6 +684,8 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 		Settings.apply(newSnapshot.profile.settings)
 	end
 	refreshThemes()
+	timers.render(newSnapshot)
+	ramen.render(newSnapshot)
 	pizza.render(newSnapshot)
 	if not atCounter then return end
 
@@ -711,6 +716,8 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	Customers.updateDining(dt)
 	if not atCounter then return end
+	timers.update()
+	ramen.update()
 	pizza.update()
 	UI.renderTimers(refs, snapshot)
 	Customers.update(dt, snapshot)

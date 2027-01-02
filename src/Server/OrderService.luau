@@ -18,6 +18,7 @@ export type Order = {
 	dishId: string,
 	required: { string },  -- ingredient ids, in the order they must be added
 	pizza: any?,
+	ramen: any?,
 	keys: { string },      -- parallel array of keyboard keys
 	createdAt: number,
 	arrived: boolean?,
@@ -95,7 +96,8 @@ function OrderService.create(bag: Bag, orderId: number, now: number, patience: n
 	end
 
 	local oven = dish.station == "Oven"
-	if oven then
+	local pot = dish.station == "Pot"
+	if oven or pot then
 		if #keys == 1 then
 			local extra = dish.components[bag.rng:NextInteger(2,#dish.components)]
 			table.insert(required,extra.id)
@@ -109,6 +111,7 @@ function OrderService.create(bag: Bag, orderId: number, now: number, patience: n
 	end
 
 	return {
+		ramen = if pot then {stage="raw", count=0, added={}} else nil,
 		pizza = if oven then {stage="sauce", count=0, added={}, cuts={}, slices=0} else nil,
 		id = orderId,
 		dishId = dishId,
@@ -126,7 +129,7 @@ function OrderService.create(bag: Bag, orderId: number, now: number, patience: n
 		required = required,
 		keys = keys,
 		createdAt = now,
-		expiresAt = now + patience + (if oven then Config.STATION_PATIENCE_BONUS else 0),
+		expiresAt = now + patience + (if oven or pot then Config.STATION_PATIENCE_BONUS else 0),
 		baseValue = dish.baseValue,
 		timing = dish.timing,
 	}

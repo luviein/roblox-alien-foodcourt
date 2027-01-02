@@ -560,6 +560,8 @@ local function onStationAction(player: Player, payload: any)
 	elseif action == "leaveCounter" then
 		if kitchen.state ~= "Idle" then return end
 		PlotService.leave(player)
+	elseif action == "ramen" then
+		kitchen:ramenAction(payload)
 	elseif action == "pizza" then
 		kitchen:pizzaAction(payload)
 	elseif action == "ingredient" then

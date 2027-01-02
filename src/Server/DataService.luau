@@ -262,10 +262,16 @@ function DataService.reconcileProfile(saved: any)
 	return data
 end
 
+local function temporaryProfile(): Profile
+	local data = deepCopy(DEFAULT)
+	if RunService:IsStudio() and Config.DEBUG_COMMANDS then data.unlocked.ramen = true end
+	return { data = data, canSave = false, dirty = false }
+end
+
 local function loadProfile(player: Player): Profile
 	if not store then
 		-- No DataStore access at all: play with defaults, save nothing.
-		return { data = deepCopy(DEFAULT), canSave = false, dirty = false }
+		return temporaryProfile()
 	end
 
 	local ok, saved = attempt("load " .. player.Name, function()
@@ -276,7 +282,7 @@ local function loadProfile(player: Player): Profile
 		warn(("[DataService] %s is playing on a temporary profile -- progress "
 			.. "will NOT be saved this session, to avoid overwriting their real one.")
 			:format(player.Name))
-		return { data = deepCopy(DEFAULT), canSave = false, dirty = false }
+		return temporaryProfile()
 	end
 
 	local data = DataService.reconcileProfile(saved)

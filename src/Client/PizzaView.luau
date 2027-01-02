@@ -14,25 +14,7 @@ local scale = UDim2.fromScale
 local titles = {sauce="1   Spread Sauce", toppings="2   Add Toppings", baking="3   Bake",
 	ready="3   Bake", burnt="3   Burnt", slice="4   Slice & Serve", boxed="4   Slice & Serve"}
 
-local function widget(parent, class, name, x,y,w,h, color, caption): any
-	local v: any = Instance.new(class)
-	v.Name, v.Position, v.Size = name, scale(x,y), scale(w,h)
-	v.BackgroundColor3, v.BorderSizePixel = color or navy, 0
-	if not color then v.BackgroundTransparency = 1 end
-	if caption then
-		v.Text, v.TextScaled, v.TextColor3, v.Font = caption,true,Color3.new(1,1,1),Enum.Font.GothamBold
-		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 21
-		limit.Parent = v
-	end
-	if color then
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0,9)
-		corner.Parent = v
-	end
-	v.Parent = parent
-	return v
-end
+local widget = require(script.Parent.StationUI).widget
 
 -- Every asset slot is optional. Models share a pivot and scale within each view.
 local function viewport(parent,x,y,w,h)
@@ -211,28 +193,13 @@ function PizzaView.build(root, send, blocked)
 		pointer,cursor.Visible = nil,false
 	end)
 
-	local bubbles = {}
-	local ovens = {}
 	local function render(s)
 		local active = nil
-		table.clear(ovens)
 		if s.atCounter and s.state == "Service" and not s.chore then
 			for _,o in s.orders do
-				if not o.pizza then continue end
-				if s.activeOrderId == o.id then active = o
-				elseif table.find({"baking","ready","burnt"},o.pizza.stage) then table.insert(ovens,o) end
+				if o.pizza and s.activeOrderId == o.id then active = o break end
 			end
 		end
-		for i in ovens do
-			if bubbles[i] then continue end
-			local b = widget(root,"TextButton","OvenTimer",0.008,0.47+(i-1)*0.11,0.105,0.1,slate,"")
-			b.ZIndex = 13
-			b.Activated:Connect(function()
-				if ovens[i] and not blocked() then send({action="selectOrder",orderId=ovens[i].id}) end
-			end)
-			bubbles[i] = b
-		end
-		for i,b in bubbles do b.Visible = ovens[i] ~= nil end
 		panel.Visible = active ~= nil
 		if not active or not current or active.createdAt ~= current.createdAt or active.id ~= current.id
 			or active.pizza.stage ~= current.pizza.stage then
@@ -280,7 +247,7 @@ function PizzaView.build(root, send, blocked)
 			hint.Text = "Add the toppings listed on the ticket"
 			if p.count == #active.keys then action = "bake" end
 		elseif stage == "baking" then hint.Text = "Baking • Go back to work on another order"
-		elseif stage == "ready" then action,hint.Text = "take","Take it out before it burns!"
+		elseif stage == "ready" then action,hint.Text = "take","Press Space or click Take out before it burns!"
 		elseif stage == "burnt" then action,hint.Text = "discard","Burnt • Discard this order"
 		elseif stage == "slice" then hint.Text = "Hover to aim • Click or tap to cut   •   "..p.slices.." / 3"
 		else action,hint.Text = "serve","Boxed • Ready to serve" end
@@ -289,19 +256,10 @@ function PizzaView.build(root, send, blocked)
 	end
 
 	local function update()
-		if not current and #ovens == 0 then return end
+		if not current then return end
 		local now = workspace:GetServerTimeNow()
 		if now < nextUpdate then return end
 		nextUpdate = now+0.05
-		for i,o in ovens do
-			local b = bubbles[i]
-			local left = o.readyAt-now
-			b.BackgroundColor3 = if left>0 then slate elseif now<o.burnAt then green else orange
-			b.TextColor3 = if left>0 then Color3.new(1,1,1) else navy
-			b.Text = "Pizza #"..o.id.."\n"..(if left>0 then string.format("%.1fs",left)
-				elseif now<o.burnAt then string.format("Ready %.1fs",o.burnAt-now) else "Burnt")
-		end
-		if not current then return end
 		local o,p = current,current.pizza
 		patience.Size = scale(0.21*math.clamp((o.expiresAt-now)/(o.expiresAt-o.createdAt),0,1),0.022)
 		if p.stage == "sauce" and count >= Rules.target and now >= retry and now >= p.started+Rules.minSpread then

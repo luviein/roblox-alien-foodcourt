@@ -1611,7 +1611,7 @@ function UI.render(refs, snapshot)
 	-- cooking order is not in hand -- the server drops it the moment the basket
 	-- goes down, and the countdown lives on the customer's ticket from there.
 	local inHand = state == "Service" and activeOrder ~= nil
-	refs.prep.Visible = inHand and not activeOrder.pizza
+	refs.prep.Visible = inHand and not activeOrder.pizza and not activeOrder.ramen
 	refs.hint.Visible = state == "Service" and not inHand
 
 	if inHand then

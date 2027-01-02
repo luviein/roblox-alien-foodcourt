@@ -15,6 +15,22 @@ function Station.update(kitchen, order, t: number)
 	end
 end
 
+-- Space with free hands collects the pizza closest to burning.
+function Station.collectReady(kitchen,t: number)
+	if kitchen.state ~= "Service" or kitchen.chore or kitchen.activeOrderId then return end
+	local first = nil
+	for _,o in kitchen.orders do
+		if o.pizza and o.arrived and t < o.expiresAt then
+			Station.update(kitchen,o,t)
+			if o.pizza.stage=="ready" and (not first or o.burnAt < first.burnAt) then first=o end
+		end
+	end
+	if first then
+		kitchen:selectOrder(first.id)
+		Station.act(kitchen,{op="take",orderId=first.id,stamp=first.createdAt},t)
+	end
+end
+
 function Station.act(kitchen, payload, t: number)
 	if kitchen.state ~= "Service" or kitchen.chore then return end
 	local order = kitchen:activeOrder()

@@ -15,6 +15,7 @@ local ShopDefs = require(Shared.ShopDefs)
 local HypeDefs = require(Shared.HypeDefs)
 local DishDefs = require(Shared.DishDefs)
 
+local RamenStation = require(script.Parent.RamenStation)
 local PizzaStation = require(script.Parent.PizzaStation)
 local OrderService = require(script.Parent.OrderService)
 local ScoreService = require(script.Parent.ScoreService)
@@ -303,9 +304,14 @@ function Kitchen:selectSlot(slot: number)
 		return
 	end
 	self.activeOrderId = order.id
+	if order.ramen then RamenStation.start(order,now()) end
 	if order.pizza and not order.pizza.started then order.pizza.started = now() end
 	self.build = {}
 	self:emit({ type = "selected", orderId = order.id })
+end
+
+function Kitchen:ramenAction(payload)
+	RamenStation.act(self,payload,now())
 end
 
 function Kitchen:pizzaAction(payload)
@@ -348,7 +354,7 @@ function Kitchen:addIngredient(key: string)
 	end
 
 	local order = self:activeOrder()
-	if not order or order.pizza then
+	if not order or order.pizza or order.ramen then
 		return
 	end
 
@@ -421,9 +427,11 @@ function Kitchen:serve()
 	end
 
 	local order = self:activeOrder()
-	if not order or order.pizza then
+	if not order then
+		PizzaStation.collectReady(self,now())
 		return
 	end
+	if order.pizza or order.ramen then return end
 
 	-- Fried orders have no plate to check. SPACE starts them cooking, then
 	-- collects them once they are ready.
@@ -740,7 +748,9 @@ function Kitchen:tick()
 	-- Fried orders cook whether or not anyone is looking at them. This loop is
 	-- the reason walking away costs something.
 	for _, order in self.orders do
-		if order.pizza then
+		if order.ramen then
+			RamenStation.update(order,t)
+		elseif order.pizza then
 			PizzaStation.update(self, order, t)
 		elseif order.cookState == "cooking" and t >= order.readyAt then
 			order.cookState = "ready"
@@ -829,6 +839,7 @@ function Kitchen:snapshot()
 			id = order.id,
 			dishId = order.dishId,
 			station = order.station,
+			ramen = order.ramen,
 			pizza = order.pizza,
 			cookState = order.cookState,
 			readyAt = order.readyAt,

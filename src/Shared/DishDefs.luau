@@ -20,6 +20,8 @@
 local DishDefs = {}
 
 DishDefs.Ingredients = {
+	corn = { name = "Corn", color = Color3.fromRGB(255,207,43) },
+	narutomaki = { name = "Narutomaki", color = Color3.fromRGB(255,179,199) },
 	mozzarella = { name = "Mozzarella", color = Color3.fromRGB(255,220,120) },
 	pepperoni = { name = "Pepperoni", color = Color3.fromRGB(230,72,45) },
 	mushroom = { name = "Mushrooms", color = Color3.fromRGB(220,190,160) },
@@ -111,7 +113,7 @@ DishDefs.Ingredients = {
 		visual = { shape = "cylinder", size = Vector3.new(2.5, 0.35, 2.5), rise = 0.3, tilt = 3 },
 	},
 	pork_slice = {
-		name = "Pork", color = Color3.fromRGB(206, 148, 132),
+		name = "Chashu", color = Color3.fromRGB(206, 148, 132),
 		visual = { shape = "block", size = Vector3.new(1.9, 0.14, 1.9), rise = 0.15, tilt = 8 },
 	},
 	scallion = {
@@ -387,21 +389,21 @@ DishDefs.Dishes = {
 		id = "ramen",
 		displayName = "Ramen",
 		alienName = "the hot pond with strings",
-		station = "Prep",
-		archetype = "Assembly",
-		baseValue = 62,
-		orderStrict = true,
+		station = "Pot",
+		archetype = "Boil",
+		baseValue = 160,
+		orderStrict = false,
 		components = {
-			{ key = "Q", id = "broth",      required = true },
-			{ key = "A", id = "noodles",    required = true },
-			{ key = "S", id = "pork_slice", required = true },
-			{ key = "D", id = "egg",        required = false },
-			{ key = "F", id = "scallion",   required = false },
-			{ key = "W", id = "nori",       required = true },
+			{ key = "Q", id = "pork_slice", required = true },
+			{ key = "W", id = "egg", required = false },
+			{ key = "E", id = "nori", required = false },
+			{ key = "A", id = "scallion", required = false },
+			{ key = "S", id = "corn", required = false },
+			{ key = "D", id = "narutomaki", required = false },
 		},
 		hype = { healthy = true, dishes = true, weather = "cold" },
 		tags = { "Hot", "Savory" },
-		workload = { dishLoad = 3, trashLoad = 1, greaseLoad = 0, messRisk = 2, prepTime = 3 },
+		workload = { dishLoad = 1, trashLoad = 0, greaseLoad = 0, messRisk = 2, prepTime = 3 },
 	},
 
 	tempura_veg = {
