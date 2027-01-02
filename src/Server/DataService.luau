@@ -44,6 +44,7 @@ local DEFAULT = {
 	-- Dish ids the player can be given orders for. Everything else is locked.
 	unlocked = {
 		burger = true,
+		pizza = true,
 	},
 
 	-- One shift is one day. Drives the repeat penalty and, later, dailies.

@@ -257,6 +257,7 @@ refs = UI.build(playerGui, {
 refs.screen.Enabled = false
 scene.hud = refs.root
 local settingsPanel = SettingsUI.build(playerGui)
+local pizza = require(script.Parent.PizzaView).build(refs.root, sendAction, settingsPanel.isOpen)
 local lab = nil
 local pickerChat: boolean? = nil
 local themes = require(script.Parent.ThemePicker).build(playerGui, sendAction, function(open: boolean)
@@ -450,6 +451,7 @@ local function handleInput(_actionName: string, inputState: Enum.UserInputState,
 		return Enum.ContextActionResult.Sink
 	end
 
+	if pizza.key(keyCode, INGREDIENT_KEYS[keyCode]) then return Enum.ContextActionResult.Sink end
 	if keyCode == Enum.KeyCode.Backspace then
 		-- Testing: end the shift now. Backspace because nothing else uses it
 		-- and it is nowhere near the cooking keys, so it cannot be hit by
@@ -679,6 +681,7 @@ Remotes.ShiftUpdate.OnClientEvent:Connect(function(newSnapshot)
 		Settings.apply(newSnapshot.profile.settings)
 	end
 	refreshThemes()
+	pizza.render(newSnapshot)
 	if not atCounter then return end
 
 	-- Panels are only redrawn while they are actually on screen.
@@ -708,6 +711,7 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	Customers.updateDining(dt)
 	if not atCounter then return end
+	pizza.update()
 	UI.renderTimers(refs, snapshot)
 	Customers.update(dt, snapshot)
 end)

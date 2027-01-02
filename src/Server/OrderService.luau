@@ -11,12 +11,14 @@ local DishDefs = require(Shared.DishDefs)
 
 local OPTIONAL_CHANCE = 0.55
 
+local Pizza = require(game:GetService("ReplicatedStorage").Shared.PizzaRules)
 local OrderService = {}
 
 export type Order = {
 	id: number,
 	dishId: string,
 	required: { string },  -- ingredient ids, in the order they must be added
+	pizza: any?,
 	keys: { string },      -- parallel array of keyboard keys
 	createdAt: number,
 	arrived: boolean?,
@@ -93,7 +95,22 @@ function OrderService.create(bag: Bag, orderId: number, now: number, patience: n
 		end
 	end
 
+	local oven = dish.station == "Oven"
+	if oven then
+		if #keys == 1 then
+			local extra = dish.components[bag.rng:NextInteger(2,#dish.components)]
+			table.insert(required,extra.id)
+			table.insert(keys,extra.key)
+		end
+		while #keys > 4 do
+			local i = bag.rng:NextInteger(2,#keys)
+			table.remove(required,i)
+			table.remove(keys,i)
+		end
+	end
+
 	return {
+		pizza = if oven then {stage="sauce", count=0, added={}, cuts={}, slices=0} else nil,
 		id = orderId,
 		dishId = dishId,
 		station = dish.station,
@@ -110,7 +127,7 @@ function OrderService.create(bag: Bag, orderId: number, now: number, patience: n
 		required = required,
 		keys = keys,
 		createdAt = now,
-			expiresAt = now + patience,
+		expiresAt = now + patience + (if oven then Pizza.bake else 0),
 		baseValue = dish.baseValue,
 		timing = dish.timing,
 	}

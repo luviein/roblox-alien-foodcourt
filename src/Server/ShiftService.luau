@@ -352,6 +352,9 @@ local function unlockedMenu(profile): { string }
 	if profile.unlocked.burger then
 		table.insert(menu, "burger")
 	end
+	if profile.unlocked.pizza then
+		table.insert(menu, "pizza")
+	end
 	for _, dishId in ShopDefs.DishOrder do
 		if profile.unlocked[dishId] then
 			table.insert(menu, dishId)
@@ -557,6 +560,8 @@ local function onStationAction(player: Player, payload: any)
 	elseif action == "leaveCounter" then
 		if kitchen.state ~= "Idle" then return end
 		PlotService.leave(player)
+	elseif action == "pizza" then
+		kitchen:pizzaAction(payload)
 	elseif action == "ingredient" then
 		local key = payload.key
 		if typeof(key) ~= "string" or not VALID_KEYS[key] then

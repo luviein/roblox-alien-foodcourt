@@ -15,6 +15,7 @@ local ShopDefs = require(Shared.ShopDefs)
 local HypeDefs = require(Shared.HypeDefs)
 local DishDefs = require(Shared.DishDefs)
 
+local PizzaStation = require(script.Parent.PizzaStation)
 local OrderService = require(script.Parent.OrderService)
 local ScoreService = require(script.Parent.ScoreService)
 
@@ -302,8 +303,13 @@ function Kitchen:selectSlot(slot: number)
 		return
 	end
 	self.activeOrderId = order.id
+	if order.pizza and not order.pizza.started then order.pizza.started = now() end
 	self.build = {}
 	self:emit({ type = "selected", orderId = order.id })
+end
+
+function Kitchen:pizzaAction(payload)
+	PizzaStation.act(self, payload, now())
 end
 
 function Kitchen:selectOrder(orderId: number)
@@ -342,7 +348,7 @@ function Kitchen:addIngredient(key: string)
 	end
 
 	local order = self:activeOrder()
-	if not order then
+	if not order or order.pizza then
 		return
 	end
 
@@ -415,7 +421,7 @@ function Kitchen:serve()
 	end
 
 	local order = self:activeOrder()
-	if not order then
+	if not order or order.pizza then
 		return
 	end
 
@@ -481,7 +487,7 @@ function Kitchen:award(order, grade: string)
 
 	self:removeOrder(order.id)
 	if grade ~= "Fail" then
-		local food = self.cleanup[if order.station == "Fryer" then "trash" else "dishes"]
+		local food = self.cleanup[if order.station == "Fryer" or order.station == "Oven" then "trash" else "dishes"]
 		food.count += 1
 		self.cleanup.toilet.count += 1
 		self:startDueChore()
@@ -734,7 +740,9 @@ function Kitchen:tick()
 	-- Fried orders cook whether or not anyone is looking at them. This loop is
 	-- the reason walking away costs something.
 	for _, order in self.orders do
-		if order.cookState == "cooking" and t >= order.readyAt then
+		if order.pizza then
+			PizzaStation.update(self, order, t)
+		elseif order.cookState == "cooking" and t >= order.readyAt then
 			order.cookState = "ready"
 			self:emit({ type = "cookReady", orderId = order.id, dishId = order.dishId })
 
@@ -821,6 +829,7 @@ function Kitchen:snapshot()
 			id = order.id,
 			dishId = order.dishId,
 			station = order.station,
+			pizza = order.pizza,
 			cookState = order.cookState,
 			readyAt = order.readyAt,
 			burnAt = order.burnAt,

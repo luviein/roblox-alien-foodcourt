@@ -651,7 +651,7 @@ local function renderTicket(entry, order, slotIndex: number, snapshot)
 	local readyToCollect = order.cookState == "ready" or order.searState == "done"
 
 	local bill = entry.bill
-	bill.title.Text = dish and dish.displayName or order.dishId
+	bill.title.Text = if order.pizza then "Pizza • "..order.pizza.stage else dish and dish.displayName or order.dishId
 	bill.slotBadge.Text = tostring(slotIndex)
 	bill.slotBadge.TextColor3 = if isActive then COLOR.accent else COLOR.dim
 

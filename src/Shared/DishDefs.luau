@@ -20,6 +20,12 @@
 local DishDefs = {}
 
 DishDefs.Ingredients = {
+	mozzarella = { name = "Mozzarella", color = Color3.fromRGB(255,220,120) },
+	pepperoni = { name = "Pepperoni", color = Color3.fromRGB(230,72,45) },
+	mushroom = { name = "Mushrooms", color = Color3.fromRGB(220,190,160) },
+	pineapple = { name = "Pineapple", color = Color3.fromRGB(255,210,50) },
+	olives = { name = "Olives", color = Color3.fromRGB(70,60,65) },
+	ham = { name = "Ham", color = Color3.fromRGB(255,160,160) },
 	bun_bottom = {
 		name = "Bottom Bun", color = Color3.fromRGB(206, 162, 96),
 		visual = { shape = "cylinder", size = Vector3.new(2.4, 0.45, 2.4), rise = 0.45, tilt = 0 },
@@ -153,6 +159,22 @@ DishDefs.Ingredients = {
 }
 
 DishDefs.Dishes = {
+	pizza = {
+		id = "pizza", displayName = "Pizza", alienName = "the edible saucer",
+		station = "Oven", archetype = "Bake", baseValue = 150, orderStrict = false,
+		components = {
+			{ key = "Q", id = "mozzarella", required = true },
+			{ key = "W", id = "pepperoni", required = false },
+			{ key = "E", id = "mushroom", required = false },
+			{ key = "A", id = "pineapple", required = false },
+			{ key = "S", id = "olives", required = false },
+			{ key = "D", id = "ham", required = false },
+		},
+		timing = { perfect = 13, good = 17, sloppy = 21 },
+		hype = { fatty = true, trash = true },
+		tags = { "Hot", "Savory", "Greasy" },
+		workload = { dishLoad = 0, trashLoad = 1, greaseLoad = 0, messRisk = 1, prepTime = 3 },
+	},
 	burger = {
 		id = "burger",
 		displayName = "Cheeseburger",
@@ -498,7 +520,7 @@ DishDefs.Dishes = {
 
 -- What can show up on tickets. Later this becomes the player's drafted menu.
 DishDefs.ActiveMenu = {
-	"burger", "fries", "hotdog", "steak", "grilled_cheese",
+	"burger", "pizza", "fries", "hotdog", "steak", "grilled_cheese",
 	"taco", "onion_rings", "pancakes", "club_sandwich",
 	"breakfast_burrito", "tempura_veg", "ramen",
 	"gloom_spuds", "quivvern_flank", "six_yolk_omelette",

@@ -1,0 +1,78 @@
+--!strict
+local Runner = require(script.Parent.Runner)
+local Kitchen = require(script.Parent.Parent.Kitchen)
+local Rules = require(game:GetService("ReplicatedStorage").Shared.PizzaRules)
+
+return function()
+	local t = Runner.new("pizza")
+	local k = Kitchen.new({})
+	k:startShift({menu={"pizza"}, seed=7, shiftDuration=90, orderSlots=3, orderPatience=15})
+	k:spawnOrder()
+	local o = k.orders[1]
+	local p = o.pizza
+	local function act(op, fields: any?)
+		local data = fields or {}
+		data.op,data.orderId,data.stamp = op,o.id,o.createdAt
+		k:pizzaAction(data)
+	end
+	k:selectSlot(1)
+	t:equal("walking",k.activeOrderId,nil)
+	o.createdAt = workspace:GetServerTimeNow()-1
+	o.arrived = true
+	k:selectSlot(1)
+	k:addIngredient("Q")
+	k:serve()
+	t:equal("no regular serve",#k.orders,1)
+	t:equal("no regular prep",#k.build,0)
+	act("spread",{points=Rules.cells})
+	t:equal("instant spread",p.stage,"sauce")
+	p.started -= 1
+	act("spread",{points={Vector2.new(0/0,0)}})
+	act("spread",{points={Vector2.new(0.5,0.5)}})
+	t:equal("partial or invalid",p.stage,"sauce")
+	act("spread",{points=Rules.cells})
+	act("add",{key="Z"})
+	act("add",{key="Q"})
+	act("add",{key="Q"})
+	act("bake",nil)
+	t:equal("distinct requested toppings",p.count,1)
+	t:equal("missing topping",p.stage,"toppings")
+	for _,key in o.keys do act("add",{key=key}) end
+	act("bake",nil)
+	t:equal("hands free",k.activeOrderId,nil)
+	k:spawnOrder()
+	local other = k.orders[2]
+	other.arrived = true
+	k:selectSlot(2)
+	t:equal("second order independent",other.pizza.stage,"sauce")
+	k:selectSlot(1)
+	act("take",nil)
+	t:equal("cannot collect raw",p.stage,"baking")
+	o.readyAt = workspace:GetServerTimeNow()-0.1
+	act("take",nil)
+	act("serve",nil)
+	t:equal("must slice",p.stage,"slice")
+	local centre = Vector2.new(0.5,0.5)
+	for i,axis in Rules.axes do
+		for _=1,2 do
+			p.lastCut -= 1
+			act("cut",{from=centre-axis*0.45,to=centre+axis*0.45})
+		end
+		t:equal("distinct guide "..i,p.slices,i)
+	end
+	act("serve",nil)
+	act("serve",nil)
+	t:equal("box",k.cleanup.trash.count,1)
+	t:equal("no plate",k.cleanup.dishes.count,0)
+	t:equal("one customer",k.cleanup.toilet.count,1)
+	o = other
+	k:selectSlot(1)
+	o.pizza.stage = "baking"
+	o.burnAt = workspace:GetServerTimeNow()-1
+	act("take",nil)
+	t:equal("late take",o.pizza.stage,"burnt")
+	act("discard",nil)
+	t:equal("discard",#k.orders,0)
+	t:equal("no customer for discard",k.cleanup.toilet.count,1)
+	return t
+end
